@@ -33,3 +33,5 @@ previa.html
 *.tmp
 * (1).py
 capitulos/ativos.json
+rev_*.png
+rev_*.json
