@@ -32,7 +32,8 @@ SCRIPT_ORIG = os.path.join(DATA, "extract", "data", "data", "script")
 SAIDA_SCRIPT = os.path.join(DATA, "replace", "data", "data", "script")
 SAIDA_CENARIO = os.path.join(DATA, "replace", "data", "data", "scenario")
 ARQ_FALAS = "deathnote_tmp.bin"
-PARTE_BASE = 9500  # partes das falas: 9500 + 2 * ordem (antes) e + 1 (depois)
+PARTE_BASE = 9500  # partes das falas: 9500 + 4 * ordem: antes, depois, vitória, derrota
+SECOES = ("antes", "kira game", "depois", "vitoria", "derrota")
 ATIVOS = os.path.join(BASE, "capitulos", "ativos.json")
 
 PERSONAGENS = {
@@ -121,7 +122,7 @@ def numero_ou(nome, tabela, linha, oque):
 
 def ler(caminho):
     cap = {"titulo": "", "substitui": 8, "condicoes": None, "musica_jogo": None,
-           "jogo": {}, "antes": [], "depois": []}
+           "jogo": {}, "antes": [], "depois": [], "vitoria": [], "derrota": []}
     secao = None
     with open(caminho, encoding="utf-8") as f:
         for n, bruta in enumerate(f, 1):
@@ -131,9 +132,11 @@ def ler(caminho):
                 continue
             m = re.match(r"^\[(.+)\]$", s)
             if m:
-                nome = m.group(1).strip().lower()
-                if nome not in ("antes", "kira game", "depois"):
-                    raise Erro("linha %d: seção [%s] não existe (use [antes], [kira game] e [depois])" % (n, nome))
+                nome = m.group(1).strip().lower().replace("ó", "o")
+                nome = {"se vencer": "vitoria", "se perder": "derrota"}.get(nome, nome)
+                if nome not in SECOES:
+                    raise Erro("linha %d: seção [%s] não existe (use [antes], [kira game], [depois], [vitoria] "
+                               "e [derrota])" % (n, nome))
                 secao = nome
                 continue
             if secao is None:
@@ -309,6 +312,11 @@ def fundo_inicial(comandos, padrao=13):
     return padrao, comandos
 
 
+def rota(cap):
+    """O capítulo tem cenas diferentes para vitória e derrota."""
+    return bool(cap["vitoria"] or cap["derrota"])
+
+
 def params(cap, parte):
     jogo = cap["jogo"]
     if "jogadores" not in jogo:
@@ -368,10 +376,20 @@ def params(cap, parte):
         call("set_counter", 0, cond)
         call("set_counter", 2, 0)
         call("set_counter", 6, 3)
+        # Rota por resultado (bin_patch.asm): com o contador 14 ligado, perder não pede para tentar de novo;
+        # a história segue e o contador 15 diz como foi (0 vitória, 1 ou 2 derrota).
+        call("set_counter", 14, 1 if rota(cap) else 0)
+        call("set_counter", 15, 0)
+        # O roteiro deste lugar, mesmo com o cartão de outro capítulo no contador 0 (bin_patch.asm).
+        call("set_counter", 13, cap["substitui"])
     else:
-        call("set_counter", 0, cond)
+        # Depois do Kira Game o cartão já passou: o contador 0 volta ao lugar do capítulo, para o fim do
+        # capítulo (marcar como jogado, liberar personagens) ser o deste lugar.
+        call("set_counter", 0, cap["substitui"] - 1)
         call("set_counter", 2, 1)
         call("set_counter", 6, 4)
+        call("set_counter", 14, 0)
+        call("set_counter", 13, cap["substitui"])
     out.extend(["push 0", "ret"])
     return out
 
@@ -444,22 +462,40 @@ def roteiro(cap, parte=PARTE_BASE):
     # As funções de apoio (wait_*) e as nativas do roteiro original; o resto é nosso.
     apoio = re.findall(r"^func wait_\w+ .*?^end_func\n", orig, re.S | re.M)
     nativas = re.findall(r"^native .*$", orig, re.M)
-    antes, depois = Cena(parte), Cena(parte + 1)
-    fa, cmds_a = fundo_inicial(cap["antes"])
-    fd, cmds_d = fundo_inicial(cap["depois"])
-    antes.gerar(cmds_a, fa)
-    depois.gerar(cmds_d, fd)
+    cenas = {}
+    for k, nome in enumerate(("antes", "depois", "vitoria", "derrota")):
+        if nome == "antes" or cap[nome] or (nome == "depois" and not rota(cap)):
+            c = Cena(parte + k)
+            f0, cmds = fundo_inicial(cap[nome])
+            c.gerar(cmds, f0)
+            cenas[nome] = c
+    if rota(cap):  # a parte B: [depois] (se tiver) e, pelo contador 15, [vitoria] ou [derrota]
+        b = []
+        if "depois" in cenas:
+            b += ["call part_depois", "drop"]
+        b += ["push 15", "call get_counter", "push 0", "eq", "jz 0 @Lrota_perdeu"]
+        b += ["call part_vitoria", "drop"] if "vitoria" in cenas else []
+        b += ["jmp 1 @Lrota_fim", "label Lrota_perdeu"]
+        b += ["call part_derrota", "drop"] if "derrota" in cenas else []
+        b += ["label Lrota_fim", "push 0", "ret"]
+    else:
+        b = cenas["depois"].code
     corpo = ["# roteiro gerado por capitulo.py: " + cap["titulo"], "", 'string "%s"' % ARQ_FALAS, ""]
     corpo += nativas + [""]
     corpo.append(MAIN.format(falas=ARQ_FALAS))
     zeros = ",".join(["0"] * 26)
-    for nome, linhas in (("set_part_b_param", params(cap, 1)), ("set_part_a_param", params(cap, 0)),
-                         ("part_b", depois.code), ("part_a", antes.code)):
+    funcs = [("set_part_b_param", params(cap, 1)), ("set_part_a_param", params(cap, 0)), ("part_b", b),
+             ("part_a", cenas["antes"].code)]
+    if rota(cap):
+        funcs += [("part_" + nome, cenas[nome].code) for nome in ("depois", "vitoria", "derrota") if nome in cenas]
+    for nome, linhas in funcs:
         corpo.append("func %s %s" % (nome, zeros))
         corpo += ["  " + l for l in linhas]
         corpo.append("end_func\n")
     corpo += apoio
-    return "\n".join(corpo), antes.falas, depois.falas
+    falas = [(parte + k, cenas[nome].falas if nome in cenas else [])
+             for k, nome in enumerate(("antes", "depois", "vitoria", "derrota"))]
+    return "\n".join(corpo), falas
 
 
 def gravar_falas(caminho, partes):
@@ -546,7 +582,7 @@ def gerar_todos(silencioso=False):
             if cap["substitui"] in lugares:
                 raise Erro("o capítulo %d já é ocupado por %s" % (cap["substitui"], lugares[cap["substitui"]]))
             lugares[cap["substitui"]] = arq
-            txt, falas_a, falas_d = roteiro(cap, PARTE_BASE + 2 * k)
+            txt, falas = roteiro(cap, PARTE_BASE + 4 * k)
         except Erro as e:
             print("[ERRO] %s: %s" % (arq, e))
             return False
@@ -559,8 +595,10 @@ def gerar_todos(silencioso=False):
         nome = ARQUIVOS_CAP[cap["substitui"] - 1]
         kira_script.asm(tmp, os.path.join(SAIDA_SCRIPT, nome))
         gerados.append(nome)
-        partes += [(PARTE_BASE + 2 * k, falas_a), (PARTE_BASE + 2 * k + 1, falas_d)]
-        print("  [capítulo] %s -> capítulo %d (%d falas)" % (cap["titulo"] or arq, cap["substitui"], len(falas_a) + len(falas_d)))
+        partes += [(num, fl) for num, fl in falas if fl]
+        extra = ", com rota por resultado" if rota(cap) else ""
+        print("  [capítulo] %s -> capítulo %d (%d falas%s)" % (cap["titulo"] or arq, cap["substitui"],
+                                                             sum(len(fl) for _, fl in falas), extra))
     gravar_falas(falas_arq, partes)
     with open(marca, "w", encoding="utf-8") as f:
         json.dump(gerados, f)

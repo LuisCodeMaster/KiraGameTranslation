@@ -75,6 +75,23 @@ carro_noite, quadrinho, telas_kira, revolver, pulo, tv_kira, light_caderno, misa
 l_sentado, carro2, vidro_quebrado, quarto_rosa, light_sorriso, beiral, light_lua, light_mao, rem, rem_sepia,
 light_sepia, cidade_noite, faixa, nuvens, floresta.
 
+## [vitoria] e [derrota]: rota por resultado
+
+Com uma destas seções, perder o Kira Game **não** pede para tentar de novo: a história segue e mostra a cena de
+acordo com o resultado.
+
+```
+[depois]      # opcional: toca primeiro, ganhando ou perdendo
+[vitoria]     # só se você vencer (também vale [se vencer])
+[derrota]     # só se você perder (também vale [se perder])
+```
+
+Sem `[vitoria]` nem `[derrota]`, o capítulo funciona como no jogo original: perdeu, tenta de novo.
+
+Como funciona por dentro (bin_patch.asm): o capítulo liga o contador 14 antes do Kira Game; na derrota, o código
+novo grava 1 no contador 15 e segue para a parte B, que escolhe a cena pelo contador 15. O contador 13 guarda o
+lugar do capítulo, para o jogo carregar o roteiro certo depois do Kira Game mesmo com o cartão de outro capítulo.
+
 ## [kira game]
 
 ```
@@ -92,5 +109,6 @@ ritmo: 12           # 10 a 14
   tem 11 capítulos fixos; um 12º precisaria de mudança no código do menu.
 - As condições e o bônus são as de um capítulo do jogo (veja a tabela).
 - Um Kira Game por capítulo novo.
+- A maçã do bônus fica registrada no capítulo de `condicoes` (é de lá que vêm o cartão e a regra do bônus).
 - As falas de todos os capítulos ligados vão juntas no `deathnote_tmp.bin`, um arquivo de falas que o jogo não usa.
 - O texto usa a fonte da sua tradução (com acentos).

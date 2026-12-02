@@ -234,4 +234,44 @@
     .dw REPLACEMENT
     .skip 8
     .dw REPLACEMENT
+
+  ; Rota por resultado (capitulo.py): um capítulo novo liga o contador 14 antes do Kira Game. Todas as derrotas
+  ; da tela de resultado passam por 0x020488d0 (o contador 1 diz se o jogador venceu). Com o contador 14 ligado,
+  ; em vez da tela de tentar de novo, o contador 15 vira 1 e a história segue para a parte B, que escolhe as
+  ; cenas pelo contador 15. Sem o contador 14, nada muda.
+  .org 0x020488d0
+    b RESULT_HOOK
+    RESULT_HOOK_RETURN:
+
+  .org 0x02087e00
+  .area 0x60
+    RESULT_HOOK:
+    ldr r1,=0x020b43b0      ; contadores do roteiro (16)
+    ldr r2,[r1,0x38]        ; contador 14: rota por resultado ligada?
+    cmp r2,0x1
+    ldrne r0,[r5,0x88]      ; não: a instrução trocada e a derrota normal (tentar de novo)
+    bne RESULT_HOOK_RETURN
+    str r2,[r1,0x3c]        ; contador 15 = 1 (derrota)
+    mov r2,0x0
+    str r2,[r1,0x38]        ; desliga o contador 14
+    b 0x02048e10            ; próxima cena: a história (sem maçã)
+    .pool
+  .endarea
+
+  ; Capítulo novo com cartão de outro capítulo: o jogo escolhe o roteiro pelo contador 0, que também escolhe o
+  ; cartão de condições. Com o contador 13 (lugar do capítulo + 1, posto por capitulo.py), o roteiro carregado
+  ; (antes e depois do Kira Game) é o do lugar certo. Sem o contador 13, nada muda.
+  .org 0x02046960
+    b STORY_INDEX_HOOK
+    STORY_INDEX_RETURN:
+
+  .org 0x02087e60
+  .area 0x20
+    STORY_INDEX_HOOK:
+    ldr lr,[r1]             ; contador 0 (a instrução trocada)
+    ldr r2,[r1,0x34]        ; contador 13
+    cmp r2,0x0
+    subne lr,r2,0x1
+    b STORY_INDEX_RETURN
+  .endarea
 .close

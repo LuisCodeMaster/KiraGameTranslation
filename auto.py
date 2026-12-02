@@ -428,9 +428,15 @@ def aplicar_um(nome, termos):
     for idx, num, chave, trad in itens:
         ref = "%s.txt linha %d" % (nome, idx + 1)
         if num < 1 or num > len(linhas) or separar(linhas[num - 1])[0] != chave:
-            print("  [ERRO] %s: o japonês não bate com a linha %d do %s" % (ref, num, os.path.basename(p_in)))
-            n_erros += 1
-            continue
+            # A extração pode ter uma linha a mais ou a menos (outra versão da ferramenta, outra ROM): procura
+            # a mesma frase em japonês ali perto antes de desistir.
+            perto = [k for k in sorted(range(max(1, num - 8), min(len(linhas), num + 8) + 1), key=lambda k: abs(k - num))
+                     if separar(linhas[k - 1])[0] == chave]
+            if not perto:
+                print("  [ERRO] %s: o japonês não bate com a linha %d do %s" % (ref, num, os.path.basename(p_in)))
+                n_erros += 1
+                continue
+            num = perto[0]
         trad, erros, avisos = validar(chave, trad, nome)
         if trad and trad != "!":
             avisos += checar_glossario(chave, trad, termos)

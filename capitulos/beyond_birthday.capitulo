@@ -1,0 +1,98 @@
+# Capítulo novo: O caso BB de Los Angeles
+# Baseado no romance "Death Note Another Note". A história contada aqui é um resumo próprio, sem trechos do livro.
+# O assassino BB não tem retrato no jogo: no Kira Game ele aparece como "Ryuzaki" (o retrato do L),
+# porque no caso ele se fazia passar por um detetive chamado Rue Ryuzaki, imitando o jeito do L.
+
+titulo: O Caso BB de Los Angeles
+substitui: 2
+condicoes: 4
+
+[antes]
+musica 9
+fundo cidade_noite
+narra: Japão, fim de 2003. Pouco antes de o Kira aparecer.
+narra: A ex-agente do FBI Naomi Misora conta ao noivo, Raye Penber, o caso que ela nunca contou a ninguém.
+
+entra Raye direita
+Raye: Você nunca fala de Los Angeles. O que aconteceu lá, Naomi?
+entra Naomi esquerda
+Naomi: Foi no verão de 2002. Eu estava afastada do FBI quando recebi uma mensagem do L.
+Naomi: Ele queria que eu investigasse uma série de assassinatos. Sozinha, sem distintivo.
+sai
+
+fundo rua_noite
+musica 4
+narra: Três vítimas, uma por vez, em casas trancadas por dentro.
+narra: Em cada cena, bonecos de palha pregados na parede e pistas em forma de palavras cruzadas.
+narra: O assassino queria ser notado. E queria, acima de tudo, desafiar o L.
+
+fundo monitores
+narra: O L falava com Naomi só pelo computador. Na tela, apenas uma letra gótica: L.
+narra: "Ele está jogando comigo", dizia a voz. "E você vai jogar no meu lugar."
+
+fundo quarto
+musica 22
+narra: Na casa da segunda vítima, Naomi encontrou outro investigador.
+narra: Ele andava agachado, mexia nas coisas com a ponta dos dedos e comia geleia com as mãos.
+entra Ryuzaki direita
+Ryuzaki: Meu nome é Rue Ryuzaki. Sou detetive particular. Também estou atrás desse assassino.
+entra Naomi esquerda
+Naomi pensa: Ele é estranho demais... Mas as deduções dele são perfeitas. Perfeitas até demais.
+sai
+
+fundo cidade_noite
+entra Raye direita
+Raye: E esse Ryuzaki? Ele te ajudou?
+entra Naomi esquerda
+Naomi: Ajudou. Sempre um passo à frente de mim. Como se já soubesse as respostas.
+Naomi: Quer saber como terminou? Vamos refazer o caso no Kira Game.
+Naomi: Eu fico com o meu papel. Você, o Watari e os outros, com os de quem estava em volta.
+Raye: E o assassino?
+Naomi: Ele vai estar entre nós. Como estava naquela época.
+sai
+
+[kira game]
+jogadores: Naomi, Ryuzaki, Raye, Watari, Aizawa, Mogi
+voce: Naomi
+l: voce
+kira: Ryuzaki
+regra: 0
+ritmo: 12
+
+[vitoria]
+musica 8
+fundo quarto
+narra: Naomi lembrou do detalhe que ninguém mais tinha notado.
+narra: Ryuzaki conhecia o lugar da quarta vítima antes de a pista ser resolvida.
+entra Ryuzaki direita rosto 2
+Ryuzaki: Então você descobriu. Eu sou o assassino. E também a última vítima.
+Ryuzaki: Se eu morrer aqui, o L nunca vai resolver o caso. O L vai perder para mim.
+entra Naomi esquerda
+Naomi: Não vai, não. Você não vai morrer, e o L não vai perder.
+sai
+
+fundo cidade_noite
+musica 9
+narra: Naomi chegou a tempo. Ele foi preso vivo, e o caso foi resolvido.
+narra: Só depois ela soube: ele era um dos garotos criados para um dia suceder o L. B, de Beyond Birthday.
+entra Raye direita
+Raye: E o L? Ele te agradeceu?
+entra Naomi esquerda rosto 1
+Naomi: Do jeito dele. Uma mensagem curta: "Obrigado, Misora. Sem você, eu teria perdido."
+Raye pensa: Um dia ainda quero conhecer esse tal de L.
+
+[derrota]
+musica 1
+fundo parede
+narra: Naomi chegou tarde demais à quarta casa.
+narra: O quarto estava vazio. Na parede, só mais um boneco de palha e uma palavra escrita à mão.
+narra: Rue Ryuzaki nunca mais foi visto.
+fundo monitores
+narra: Na tela do computador, a letra L ficou parada por muito tempo. Depois, uma única frase:
+narra: "Este caso continua aberto. E ele sabe disso."
+fundo cidade_noite
+entra Raye direita
+Raye: Foi assim mesmo que terminou?
+entra Naomi esquerda rosto 1
+Naomi: Não. Foi só o que podia ter acontecido se eu errasse. Por isso eu não erro, Raye.
+Naomi pensa: Vamos de novo. Desta vez, eu pego ele.
