@@ -19,6 +19,7 @@ do roteiro original do capítulo 2 da sua ROM. O formato está em capitulos/LEIA
 """
 import json
 import os
+import shutil
 import re
 import struct
 import sys
@@ -570,6 +571,22 @@ def gerar_todos(silencioso=False):
         os.remove(marca)
     if os.path.isfile(falas_arq):
         os.remove(falas_arq)
+    # A pasta repack/ da ferramenta guarda o que foi copiado em gerações antigas: um capítulo desligado ficava lá
+    # e entrava na ROM. Volta os roteiros e falas de lá ao original (os ajustes de texto centralizado do jogo,
+    # game.scripttweaks, são aplicados de novo pelo repack logo depois).
+    for sub, padrao in (("script", "story"), ("scenario", "deathnote_tmp")):
+        rep = os.path.join(DATA, "repack", "data", "data", sub)
+        ori = os.path.join(DATA, "extract", "data", "data", sub)
+        if not os.path.isdir(rep):
+            continue
+        for nome in os.listdir(rep):
+            if not nome.startswith(padrao):
+                continue
+            original = os.path.join(ori, nome)
+            if os.path.isfile(original):
+                shutil.copyfile(original, os.path.join(rep, nome))
+            else:
+                os.remove(os.path.join(rep, nome))
     if not ativos:
         if not silencioso:
             print("Nenhum capítulo novo ligado: os capítulos do jogo ficam como são.")
