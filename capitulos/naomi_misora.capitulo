@@ -1,0 +1,64 @@
+# Capítulo novo: A Última Investigação de Naomi
+# Depois da morte do noivo, a ex-agente Naomi Misora procura a polícia com uma teoria sobre o Kira.
+
+titulo: A Última Investigação de Naomi
+substitui: 4
+condicoes: 4
+
+[antes]
+musica 1
+fundo cidade_noite
+narra: Raye Penber está morto. A noiva dele, Naomi Misora, não acredita em ataque cardíaco.
+entra Naomi esquerda
+Naomi pensa: Raye seguia um suspeito. No dia do sequestro do ônibus, ele estava com alguém.
+Naomi pensa: E o assaltante morreu de um jeito estranho. O Kira controla as pessoas antes de matar?
+sai
+
+fundo escritorio
+musica 22
+narra: Ela vai à sede da polícia para contar ao L. Na entrada, um rapaz se oferece para ajudar.
+entra Light direita
+Light: Eu também trabalho no caso Kira. Posso levar a sua informação ao L.
+entra Naomi esquerda
+Naomi: Prefiro falar com o L. O que eu sei pode custar a vida de quem ouvir.
+Light: Então me deixe ao menos saber o seu nome, para avisar a equipe.
+Naomi pensa: Ele é educado demais... e curioso demais.
+sai
+
+fundo rua_dia
+musica 9
+narra: Naomi sabe que não pode confiar em ninguém. Para testar a teoria, ela monta o próprio jogo.
+narra: Ela será a investigadora. O Kira estará entre os que a cercam na sede da polícia.
+
+[kira game]
+jogadores: Naomi, Light, Soichiro, Aizawa, Matsuda, Mogi
+voce: Naomi
+l: voce
+kira: Light
+regra: 0
+ritmo: 12
+
+[vitoria]
+musica 8
+fundo escritorio
+entra Naomi esquerda
+Naomi: Você sabia de detalhes do ônibus que nunca saíram no jornal. Como?
+entra Light direita
+Light pensa: Ela percebeu... Tenho que acabar com isso agora.
+entra Soichiro esquerda
+Soichiro: Senhorita, por favor, venha comigo. O L vai ouvir a senhora agora mesmo.
+sai
+narra: Naomi entrou na sala da investigação. E o L ouviu cada palavra.
+narra: Pela primeira vez, o nome de Light Yagami chegou ao L por alguém que viu o Kira de perto.
+entra Naomi esquerda rosto 1
+Naomi pensa: Raye, desta vez eu cheguei a tempo.
+
+[derrota]
+musica 1
+fundo rua_noite
+narra: Naomi disse o nome verdadeiro. Light anotou em silêncio.
+narra: Ela agradeceu, virou as costas e caminhou para a multidão.
+narra: Naomi Misora nunca mais foi vista.
+entra Light direita
+Light pensa: Uma pena. Ela teria sido uma ótima detetive.
+Ryuk: Kekeke... Esta foi por pouco, Light.

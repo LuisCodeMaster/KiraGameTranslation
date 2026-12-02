@@ -346,13 +346,15 @@ def params(cap, parte):
             raise Erro("linha %d: %s tem que estar entre os jogadores" % (ln, v))
         return ids.index(c)
 
-    l_slot, kira_slot = papel("l"), papel("kira")
+    l_slot, kira_slot, seg_slot = papel("l"), papel("kira"), papel("seguidor")
     papel_card = CONDICOES.get(cap["condicoes"], ("", ""))[0]
     if parte == 0 and ((papel_card == "L" and l_slot != 0) or (papel_card == "Kira" and kira_slot != 0)):
         print("  [aviso] o cartão do capítulo %d manda vencer como %s, mas você não é o %s neste capítulo. "
               "Escolha outro 'condicoes' (veja capitulos/LEIA-ME.md)." % (cap["condicoes"], papel_card, papel_card))
     if l_slot >= 0 and l_slot == kira_slot:
         raise Erro("[kira game]: o L e o Kira não podem ser a mesma pessoa")
+    if seg_slot >= 0 and seg_slot in (l_slot, kira_slot):
+        raise Erro("[kira game]: o seguidor do Kira não pode ser o L nem o próprio Kira")
     if l_slot < 0 and kira_slot < 0:
         raise Erro("[kira game]: diga quem é o L ou quem é o Kira (o outro pode ser 'sorteio')")
     regra = int(jogo.get("regra", ("0", 0))[0])
@@ -370,7 +372,7 @@ def params(cap, parte):
         sobra = [c for c in (15, 16, 17, 10, 9, 7, 18, 14, 6, 2) if c not in ids]
         for i in range(8):  # os lugares além dos jogadores levam alguém de fora, como no jogo
             call("set_player_char", i, ids[i] if i < len(ids) else sobra[i - len(ids)])
-        call("set_player_role", l_slot, kira_slot, -1)
+        call("set_player_role", l_slot, kira_slot, seg_slot)
         call("set_counter", 3, regra)
         call("set_counter", 5, ritmo)
         call("set_counter", 0, cond)

@@ -1,0 +1,63 @@
+# Capítulo novo: O Armazém Yellow Box
+# O encontro final: Near e a força-tarefa japonesa diante de Light, num armazém fechado.
+
+titulo: O Armazém Yellow Box
+substitui: 7
+condicoes: 11
+
+[antes]
+musica 22
+fundo parede
+narra: 28 de janeiro de 2010. Um armazém em Daikoku, Yokohama.
+narra: Near marcou o encontro: a equipe dele, a força-tarefa japonesa e o atual L.
+entra Near esquerda
+Near: Hoje vamos provar quem é o Kira. Basta esperar que o próprio Kira se mostre.
+entra Light2 direita
+Light2: E como você pretende provar isso, Near?
+Near: Alguém lá fora está escrevendo os nossos nomes agora mesmo. Os nomes de todos, menos um.
+sai
+
+fundo vidro_quebrado
+musica 4
+narra: Do lado de fora, pela fresta da porta, Teru Mikami observa e escreve.
+entra Mikami direita
+Mikami: Eliminar... eliminar... Deus, tudo como o senhor mandou.
+sai
+narra: Os quarenta segundos vão passar. Quem não morrer será o Kira.
+
+fundo parede
+narra: Near quer ter certeza de quem é o seguidor do Kira antes do fim.
+narra: No jogo, o Kira está à mesa. E o seguidor, também.
+
+[kira game]
+jogadores: Near, Light2, Mikami, Aizawa, Matsuda, Mogi
+voce: Near
+l: voce
+kira: Light2
+seguidor: Mikami
+regra: 0
+ritmo: 12
+
+[vitoria]
+musica 8
+fundo parede
+narra: Os quarenta segundos passaram. Ninguém morreu.
+entra Near esquerda
+Near: O caderno do Mikami foi trocado. Os nomes escritos ali não matam ninguém.
+Near: E na página verdadeira estão os nomes de todos nós... menos o seu, Light Yagami.
+entra Light2 direita
+Light2: Isso é uma armadilha! Eu não sou o Kira!
+entra Matsuda esquerda
+Matsuda: Light... Então era você o tempo todo?
+narra: O caso Kira chegou ao fim naquele armazém.
+Ryuk: Kekeke... Foi divertido, Light. Pelo menos enquanto durou.
+
+[derrota]
+musica 1
+fundo parede
+narra: Os quarenta segundos passaram. Um a um, eles caíram.
+narra: Só uma pessoa ficou de pé no armazém Yellow Box.
+entra Light2 direita
+Light2: Eu venci, Near. Agora ninguém mais vai impedir o novo mundo.
+Ryuk: Kekeke... Este é um final em que eu não tinha apostado.
+narra: Mas este é só o que podia ter acontecido. No Kira Game, sempre dá para jogar de novo.

@@ -98,6 +98,7 @@ lugar do capítulo, para o jogo carregar o roteiro certo depois do Kira Game mes
 jogadores: Matsuda, Higuchi, Namikawa, Ooi, Misa, Mogi   # 4 a 8, sem Ryuk e Rem
 voce: Matsuda       # quem você controla (padrão: o primeiro)
 l: voce             # um jogador, "voce" ou "sorteio"
+seguidor: Mikami   # opcional: o seguidor do Kira (sem isto, o jogo sorteia)
 kira: Higuchi       # um jogador, "voce" ou "sorteio"
 regra: 0            # 0 normal (o jogo usa 1, 2 e 3 em capítulos especiais)
 ritmo: 12           # 10 a 14

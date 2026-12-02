@@ -1,0 +1,66 @@
+# Capítulo novo: O Resgate de Sayu
+# Mello sequestra a filha do diretor Yagami e pede o Death Note em troca.
+
+titulo: O Resgate de Sayu
+substitui: 6
+condicoes: 4
+
+[antes]
+musica 4
+fundo quarto
+narra: Outubro de 2009. Sayu Yagami não volta da escola.
+narra: À noite, o telefone toca na casa dos Yagami. A voz pede um único resgate: o caderno.
+entra Soichiro esquerda
+Soichiro: Minha filha... Quem faria uma coisa dessas?
+entra Light2 direita
+Light2: Pai, eles sabem do caderno. Isto não é um sequestro comum.
+sai
+
+fundo carro2
+musica 22
+narra: O sequestrador se chama Mello. Foi criado para um dia ocupar o lugar do L.
+narra: Agora ele quer o Death Note da polícia, custe o que custar.
+entra Mello direita
+Mello: Tragam o caderno para Los Angeles. Sem truques. E não quero ver o L.
+entra Soichiro esquerda
+Soichiro: Eu mesmo vou levar. Se for preciso, troco a minha vida pela dela.
+Light2 pensa: Entregar o caderno ao Mello... O que ele vai fazer com ele?
+sai
+
+fundo monitores
+musica 9
+narra: Antes da troca, a equipe revê cada passo, como no Kira Game.
+narra: Um deles é o Mello. Para salvar Sayu, Soichiro precisa achá-lo primeiro.
+
+[kira game]
+jogadores: Soichiro, Mello, Light2, Matsuda, Aizawa, Mogi
+voce: Soichiro
+l: voce
+kira: Mello
+regra: 0
+ritmo: 12
+
+[vitoria]
+musica 8
+fundo floresta
+narra: No deserto, Soichiro e a equipe chegam antes do combinado e cercam o esconderijo.
+entra Mello direita
+Mello: Vocês acham que eu ia ficar parado esperando?
+entra Soichiro esquerda
+Soichiro: Não. Por isso viemos antes. Acabou, Mello.
+narra: Mello fugiu sem o caderno. Sayu foi encontrada sã e salva.
+entra Light2 direita
+Light2: Pai... você conseguiu.
+entra Soichiro esquerda rosto 1
+Soichiro: Nós conseguimos, Light. Agora vamos levar a Sayu para casa.
+
+[derrota]
+musica 1
+fundo floresta
+narra: A troca aconteceu como Mello quis. Sayu voltou para casa, mas o caderno ficou com ele.
+narra: Ela não falou com ninguém por muitos dias.
+entra Soichiro esquerda
+Soichiro pensa: Minha filha está viva... mas entreguei ao Mello uma arma que mata com um nome.
+entra Light2 direita
+Light2 pensa: O Mello tem o caderno. Isso muda tudo.
+Soichiro: Eu vou recuperar aquele caderno. Mesmo que seja a última coisa que eu faça.

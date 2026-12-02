@@ -1,0 +1,61 @@
+# Capítulo novo: O Segundo Kira
+# Fitas enviadas à Sakura TV anunciam um novo Kira, que mata sem precisar do nome.
+
+titulo: O Segundo Kira
+substitui: 5
+condicoes: 4
+
+[antes]
+musica 22
+fundo tv_kira
+narra: Maio de 2004. A Sakura TV recebe fitas assinadas pelo Kira.
+narra: Ao vivo, policiais começam a morrer na frente da emissora.
+entra Matsuda direita
+Matsuda: Isso não é o Kira de sempre! Ele está matando sem saber os nomes!
+entra Ryuzaki esquerda
+Ryuzaki: Correto, Matsuda. Este Kira só precisa ver o rosto. É um segundo Kira.
+sai
+
+fundo monitores
+musica 4
+entra Ryuzaki esquerda
+Ryuzaki: O segundo Kira quer encontrar o primeiro. As fitas são uma mensagem para ele.
+entra Light direita
+Light pensa: Um Kira que mata só de ver o rosto... Se ele me achar antes do L, estou perdido.
+Ryuzaki: Vamos responder com uma mensagem falsa e ver quem morde a isca.
+sai
+
+fundo misa_tv
+musica 9
+narra: Nas fitas, pistas de uma moça de Kyoto e de um diário cheio de datas.
+narra: A equipe resolve simular o caso: o segundo Kira está escondido entre os suspeitos.
+
+[kira game]
+jogadores: Ryuzaki, Misa, Light, Soichiro, Matsuda, Aizawa
+voce: Ryuzaki
+l: voce
+kira: Misa
+regra: 0
+ritmo: 12
+
+[vitoria]
+musica 8
+fundo quarto_rosa
+narra: Fios de cabelo e pó num envelope das fitas levam a uma única pessoa: Misa Amane.
+entra Misa direita
+Misa: Ei! Eu não fiz nada! Eu só queria encontrar o Kira!
+entra Ryuzaki esquerda
+Ryuzaki: Então a senhorita admite que procurava o Kira. Isso já é muito.
+narra: Misa foi detida para interrogatório. O segundo Kira estava nas mãos da polícia.
+entra Light direita
+Light pensa: Misa... Se ela falar, eu caio junto.
+
+[derrota]
+musica 1
+fundo tv_kira
+narra: A isca não funcionou. O segundo Kira desapareceu sem deixar rastro.
+narra: Dias depois, Misa Amane chegou ao Japão com um caderno na bolsa e um sorriso no rosto.
+entra Misa direita
+Misa: Encontrei você, Kira. Agora nós dois vamos mudar o mundo, juntinhos♪
+entra Ryuzaki esquerda
+Ryuzaki pensa: Perdi o rastro. Agora são dois... e eles vão se encontrar.

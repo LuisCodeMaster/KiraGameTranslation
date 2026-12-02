@@ -1,0 +1,68 @@
+# Capítulo novo: O Ônibus Sequestrado
+# Dezembro de 2003: o FBI manda agentes ao Japão, e um deles começa a seguir o Light.
+
+titulo: O Ônibus Sequestrado
+substitui: 3
+condicoes: 3
+
+[antes]
+musica 4
+fundo rua_noite
+narra: Dezembro de 2003. O FBI manda doze agentes ao Japão para investigar os parentes da polícia.
+narra: Um deles começa a seguir Light Yagami de longe, todos os dias.
+entra Light esquerda
+Light pensa: Faz uma semana que alguém me segue. Se for da polícia, preciso do nome dele.
+Ryuk: Kekeke... E como você vai descobrir o nome de um agente secreto?
+Light pensa: Fazendo ele mesmo me mostrar.
+sai
+
+fundo carro
+musica 22
+narra: Domingo. Light leva uma colega a um passeio, de ônibus.
+narra: O homem que o segue embarca também e senta logo atrás.
+narra: Na metade do caminho, um assaltante armado toma o ônibus.
+entra Raye direita
+Raye pensa: Um sequestro, justo agora? Se eu agir, perco o disfarce. Se não agir...
+entra Light esquerda
+Light: O senhor está armado, não está? Por favor, faça alguma coisa.
+Raye: Fique calmo, rapaz. Eu sou do FBI. Aqui, veja a minha identificação.
+Light pensa: Raye Penber. Peguei você.
+sai
+
+fundo cidade_noite
+musica 9
+narra: O assaltante fugiu do ônibus e foi atropelado na mesma hora. Ninguém entendeu o que ele viu ao fugir.
+narra: Raye começa a desconfiar. E Light precisa agir antes que ele fale com alguém.
+narra: Para treinar o que vem pela frente, Light imagina o jogo: os agentes contra ele.
+
+[kira game]
+jogadores: Light, Raye, Watari, Soichiro, Matsuda, Mogi
+voce: Light
+l: Raye
+kira: voce
+regra: 0
+ritmo: 12
+
+[vitoria]
+musica 1
+fundo tunel
+narra: Dias depois, numa estação de metrô, Raye recebe um envelope com instruções.
+narra: Ele escreve os nomes dos colegas do FBI, sem saber para que eram.
+entra Raye direita
+Raye pensa: Quem está atrás de mim...? Eu não posso me virar...
+sai
+narra: As portas do trem se fecham. Raye Penber cai na plataforma.
+narra: Naquela mesma tarde, os doze agentes do FBI no Japão morrem.
+entra Light esquerda
+Light pensa: Ninguém mais vai seguir os meus passos. O caminho para o novo mundo está livre.
+Ryuk: Kekeke... Você é mesmo assustador, Light.
+
+[derrota]
+musica 8
+fundo monitores
+narra: Raye não esperou. Na mesma noite, enviou um relatório ao L.
+narra: Nele, uma lista curta de suspeitos. No topo, um nome: Light Yagami.
+entra Light esquerda
+Light pensa: Ele mandou o relatório antes de eu agir... O L já sabe de mim?
+Ryuk: Kekeke... Parece que o caçador virou caça, Light.
+Light pensa: Ainda não acabou. Um nome numa lista não é uma prova.
