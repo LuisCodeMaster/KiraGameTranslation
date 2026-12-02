@@ -1,0 +1,73 @@
+# Capítulo novo: A Reunião da Yotsuba
+# Gere com:  python capitulo.py capitulos/yotsuba.capitulo   e depois Gerar e jogar.
+# Tudo depois de # é comentário.
+
+titulo: A Reunião da Yotsuba
+# Qual capítulo do jogo este substitui (1 a 12). O 1 já vem liberado, bom para testar.
+substitui: 1
+# De qual capítulo vêm as condições de vitória e bônus mostradas antes do jogo (por enquanto o jogo não deixa escrever novas)
+condicoes: 8
+
+[antes]
+musica 5
+fundo monitores
+narra: Toda semana, oito executivos da Yotsuba se reúnem a portas fechadas.
+narra: Depois de cada reunião, um concorrente da empresa morre de ataque cardíaco.
+narra: O L tem certeza: um desses oito é o novo Kira.
+
+entra L esquerda
+entra Light direita
+L: As mortes seguem o calendário das reuniões da Yotsuba. Não é coincidência.
+Light: Então o Kira está sentado naquela mesa. Mas qual dos oito?
+L: Por isso precisamos de alguém lá dentro.
+sai
+
+entra Matsuda centro rosto 2
+Matsuda: Eu vou! Eu consigo entrar no prédio e ouvir a reunião!
+entra L esquerda
+L: Matsuda, se te descobrirem, o Kira não vai hesitar.
+Matsuda pensa: Eu também sou da equipe... Desta vez eu vou provar isso.
+sai
+
+fundo reuniao
+musica 9
+narra: Sede da Yotsuba, noite de quinta-feira.
+narra: Escondido no corredor, Matsuda escuta a reunião começar.
+
+entra Higuchi esquerda
+Higuchi: Senhores, a lista desta semana. Quem atrapalha a Yotsuba?
+entra Namikawa direita
+Namikawa: Calma, Higuchi. Primeiro temos que ter certeza de que ninguém de fora está ouvindo.
+entra Ooi esquerda
+Ooi: Ouvi um barulho no corredor agora mesmo.
+entra Matsuda direita rosto 3
+Matsuda pensa: Droga... Fui descoberto!
+entra Higuchi esquerda
+Higuchi: Um intruso? Ótimo. Ele vai jogar com a gente.
+Rem: Higuchi... Não chame atenção demais.
+entra Namikawa direita
+Namikawa: Ninguém sai desta sala até descobrirmos quem trabalha para quem.
+sai
+
+[kira game]
+# 4 a 8 jogadores. O primeiro (ou o de "voce") é você.
+jogadores: Matsuda, Higuchi, Namikawa, Ooi, Misa, Mogi
+voce: Matsuda
+# l e kira: um dos jogadores, "voce" ou "sorteio"
+l: voce
+kira: Higuchi
+regra: 0
+ritmo: 12
+
+[depois]
+fundo monitores
+musica 6
+entra Matsuda direita rosto 1
+Matsuda: Eu saí de lá vivo! E vi quem defendia a lista com mais vontade!
+entra L esquerda
+L: Bom trabalho, Matsuda. Isso confirma as minhas suspeitas.
+entra Light direita
+Light: O Higuchi. Ele não tirou os olhos do relógio a reunião inteira.
+L: Agora é provar. Um nome não basta: precisamos ver como ele mata.
+Light pensa: Higuchi... Você não é digno do poder do Kira.
+narra: A caçada ao terceiro Kira tinha só começado.
