@@ -35,7 +35,7 @@ S = {
     {'caixa': [46, 0, 128, 47], 'texto': 'Modo|História', 'rot': -3},
     {'caixa': [6, 73, 58, 91], 'texto': 'Pular'},
     {'caixa': [1, 104, 160, 122], 'texto': 'Toque para continuar.'},
-    {'caixa': [1, 136, 209, 154], 'area': [1, 133, 252, 157], 'texto': 'Toque para começar o Kira Game.'},
+    {'caixa': [1, 136, 209, 154], 'texto': 'Toque para começar.'},
     {'caixa': [9, 178, 102, 193], 'texto': 'Voltar ao título'}],
 'menu/tuto2_intro': [
     {'caixa': [1, 8, 160, 26], 'texto': 'Toque para continuar.'}],

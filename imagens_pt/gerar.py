@@ -38,10 +38,8 @@ def main():
     jp_3d = os.path.join(data, "out_NSBMD")
     saida = os.path.join(AQUI, "..", "skins", "traducao_pt")
     n = 0
-    for arq in sorted(os.listdir(os.path.join(AQUI, "spec"))):
-        if not arq.endswith(".py"):
-            continue
-        m = carregar(os.path.join(AQUI, "spec", arq))
+    mods = [carregar(os.path.join(AQUI, "spec", a)) for a in sorted(os.listdir(os.path.join(AQUI, "spec"))) if a.endswith(".py")]
+    for m in mods:
         if hasattr(m, "S"):  # imagens 2D
             if not os.path.isdir(en_img):
                 print("  [pulei %s] falta a referência em inglês (%s)" % (arq, en_img))
@@ -61,6 +59,29 @@ def main():
                 os.makedirs(os.path.dirname(destino), exist_ok=True)
                 redesenha.gera_jp(os.path.join(jp_3d, rel), itens, destino)
                 n += 1
+    # depois: folhas no layout do inglês (podem colar pedaços das imagens já geradas acima)
+    for m in mods:
+        for nome, itens in getattr(m, "EN", {}).items():
+            if so and so not in nome:
+                continue
+            if not os.path.isdir(en_img):
+                continue
+            destino = os.path.join(saida, "IMG", nome + ".png")
+            os.makedirs(os.path.dirname(destino), exist_ok=True)
+            its = []
+            for i in itens:
+                i = dict(i)
+                if "copia" in i:
+                    arq_, cx, pos = i["copia"]
+                    i["copia"] = (arq_.replace("{SKIN}", saida), cx, pos)
+                its.append(i)
+            redesenha.gera_en(en_img + nome + ".png", its, destino)
+            n += 1
+    # folhas que só cabem com o layout do inglês: o painel copia a base (NCER/NCGR) do inglês para elas
+    import json
+    os.makedirs(saida, exist_ok=True)
+    with open(os.path.join(saida, "base_en.json"), "w", encoding="utf-8") as f:
+        json.dump(sorted(n + ".png" for n in FOLHAS_LAYOUT_EN), f, indent=1)
     print("  %d imagens geradas em %s" % (n, os.path.normpath(saida)))
 
 

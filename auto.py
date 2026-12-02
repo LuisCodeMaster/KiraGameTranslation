@@ -1033,6 +1033,15 @@ def preparar_base_xap(m):
         fonte = EN_XAP if info["base"] == "en" and os.path.isdir(EN_XAP) else EXTRACT_XAP
         for v in variantes(fonte, info["rel"]):
             copiar_se_mudou(os.path.join(fonte, v), os.path.join(BASE_XAP, v))
+    # skins que redesenham folhas reorganizadas pela AGT (o layout da folha vem do inglês)
+    if os.path.isdir(EN_XAP):
+        for nome in skins_ativas():
+            arq = os.path.join(SKINS, nome, "base_en.json")
+            if os.path.isfile(arq):
+                with open(arq, encoding="utf-8") as f:
+                    for rel in json.load(f):
+                        for v in variantes(EN_XAP, rel):
+                            copiar_se_mudou(os.path.join(EN_XAP, v), os.path.join(BASE_XAP, v))
 
 
 def modelo_de(rel):
