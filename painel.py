@@ -85,7 +85,7 @@ if "--rodar" in sys.argv:
 import auto  # noqa: E402
 
 PORTA = 8765
-VERSAO = "1.6"
+VERSAO = "2.0"
 
 # ================================================================ log e tarefas
 LOG = []
@@ -507,6 +507,77 @@ def backup_periodico():
         time.sleep(3600)
 
 
+# ================================================================ capítulos novos
+CAPS_DIR = os.path.join(BASE, "capitulos")
+CAPS_ATIVOS = os.path.join(CAPS_DIR, "ativos.json")
+
+
+def caps_ativos():
+    try:
+        with open(CAPS_ATIVOS, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def caps_lista():
+    ativos = caps_ativos()
+    out = []
+    if os.path.isdir(CAPS_DIR):
+        for n in sorted(os.listdir(CAPS_DIR)):
+            if not n.endswith(".capitulo"):
+                continue
+            rel = "capitulos/" + n
+            info = {"arquivo": rel, "nome": n[:-9], "titulo": "", "substitui": 0, "ativo": rel in ativos,
+                    "jogadores": "", "voce": ""}
+            try:
+                with open(os.path.join(CAPS_DIR, n), encoding="utf-8") as f:
+                    for linha in f:
+                        k, _, v = linha.split("#", 1)[0].partition(":")
+                        k, v = k.strip().lower(), v.strip()
+                        if k == "titulo":
+                            info["titulo"] = v
+                        elif k == "substitui" and v.isdigit():
+                            info["substitui"] = int(v)
+                        elif k in ("jogadores", "voce"):
+                            info[k] = v
+            except OSError:
+                pass
+            out.append(info)
+    return {"capitulos": out}
+
+
+def caps_acao(a):
+    rel = a.get("arquivo", "")
+    caminho = os.path.normpath(os.path.join(BASE, rel))
+    if a.get("acao") == "novo":
+        os.makedirs(CAPS_DIR, exist_ok=True)
+        nome = "".join(c for c in a.get("nome", "").lower().replace(" ", "_") if c.isalnum() or c == "_") or "novo"
+        destino = os.path.join(CAPS_DIR, nome + ".capitulo")
+        if os.path.exists(destino):
+            return {"ok": False, "msg": "Já existe um capítulo com esse nome."}
+        modelo = os.path.join(CAPS_DIR, "yotsuba.capitulo")
+        texto = open(modelo, encoding="utf-8").read() if os.path.isfile(modelo) else ""
+        texto = texto.replace("titulo: A Reunião da Yotsuba", "titulo: " + (a.get("nome") or "Novo capítulo"), 1)
+        with open(destino, "w", encoding="utf-8") as f:
+            f.write(texto)
+        abrir("capitulos/" + nome + ".capitulo")
+        return {"ok": True, "msg": "Capítulo criado a partir do exemplo. Edite e salve."}
+    if not caminho.startswith(CAPS_DIR) or not os.path.isfile(caminho):
+        return {"ok": False, "msg": "Capítulo não encontrado."}
+    ativos = [x for x in caps_ativos() if x != rel]
+    if a.get("acao") == "ligar":
+        lugar = next((c["substitui"] for c in caps_lista()["capitulos"] if c["arquivo"] == rel), 0)
+        outros = [c for c in caps_lista()["capitulos"] if c["ativo"] and c["arquivo"] != rel and c["substitui"] == lugar]
+        if outros:
+            return {"ok": False, "msg": "O capítulo %d já está ocupado por %s. Desligue esse antes." % (lugar, outros[0]["nome"])}
+        ativos.append(rel)
+    with open(CAPS_ATIVOS, "w", encoding="utf-8") as f:
+        json.dump(ativos, f, indent=2, ensure_ascii=False)
+    return {"ok": True, "msg": "Ligado. Gere a ROM para ver no jogo." if a.get("acao") == "ligar"
+            else "Desligado. Na próxima ROM o capítulo original volta."}
+
+
 # ================================================================ ações
 def acao(nome, a):
     limpo = bool(a.get("limpo"))
@@ -525,6 +596,9 @@ def acao(nome, a):
         "reextrair": ("Reextrair imagens", auto.reextrair),
         "replicar": ("Replicar edição", lambda: auto.replicar([a.get("origem", ""), a.get("padrao", "")]
                                                              + (["--forcar"] if a.get("forcar") else []))),
+        "ponto": ("Abrir no ponto de teste", lambda: (auto.aplicar(), auto.repack()
+                                                       and auto.preparar_ponto(a.get("id", ""))
+                                                       and auto.jogar(False))),
         "lancar": ("Gerar patch de lançamento", auto.lancar),
         "backup": ("Backup das traduções e skins", lambda: backup_agora(True)),
         "modo_ingles": ("Modo inglês", lambda: auto.modo("ingles")),
@@ -583,6 +657,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(auto.listar_skins())
             if u.path == "/api/imagem":
                 return self.responder(info_imagem(q.get("tipo", ""), q.get("rel", "")) or {})
+            if u.path == "/api/aparicoes":
+                if q.get("skin"):
+                    return self.responder(auto.aparicoes_skin(q["skin"]))
+                return self.responder(auto.aparicoes_imagem(q.get("tipo", ""), q.get("rel", "")))
+            if u.path == "/api/capitulos":
+                return self.responder(caps_lista())
+            if u.path == "/api/pontos":
+                return self.responder(auto.listar_pontos())
             if u.path == "/api/imagens":
                 return self.responder(lista_imagens(q.get("filtro", "")))
             if u.path.startswith("/f/"):
@@ -635,9 +717,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self.responder(aplicar_limpeza(a.get("png", ""), a.get("limpa", "")))
                 return self.responder(limpar_bordas(a.get("tipo", ""), a.get("rel", ""), a.get("png", ""),
                                                     a.get("original", "")))
+            if u.path == "/api/ponto":
+                if a.get("apagar"):
+                    return self.responder(auto.apagar_ponto(a.get("id", "")))
+                if a.get("so_imagem"):
+                    return self.responder(auto.imagem_ponto(a.get("id", ""), a.get("imagem", "")))
+                return self.responder(auto.guardar_ponto(a.get("nome", ""), a.get("cap", ""), a.get("espaco", 0),
+                                                         a.get("imagem", "")))
             if u.path == "/api/referencia":
                 p = referencia(a["tipo"], a["rel"])
                 return self.responder({"ok": abrir(p, True), "p": p})
+            if u.path == "/api/capitulo":
+                return self.responder(caps_acao(a))
             if u.path == "/api/abrir":
                 return self.responder({"ok": abrir(a["p"], bool(a.get("gimp")))})
             if u.path == "/api/config":
@@ -813,6 +904,38 @@ label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--suave);curs
 .dlg .caixa{background:var(--placa);border:1px solid var(--linha);border-top:3px solid var(--tinta);border-radius:8px;padding:22px;width:min(460px,92vw)}
 .dlg .caixa h3{margin:0 0 12px}.dlg .caixa input{width:100%;margin-bottom:10px}
 
+.dlg .caixa.larga{width:min(1000px,94vw);max-height:88vh;overflow:auto}
+.oa{margin-top:16px;background:var(--placa2)}
+.oaLista{margin:0;padding-left:20px}.oaLista li{padding:8px 0;border-bottom:1px solid var(--linha)}.oaLista li:last-child{border:0}
+.oaCap{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.oaCap span{color:var(--suave)}.oaCap .oaN{margin-left:auto;color:var(--texto);font-variant-numeric:tabular-nums}
+.oaFala{color:var(--suave);font-size:13px;margin:3px 0 4px}.oaFala span[lang]{color:var(--texto)}.oaPt{color:#e3cfa6}
+.oaTabela{overflow-x:auto;border:1px solid var(--linha);border-radius:6px}
+.oaTabela table{border-collapse:collapse;width:100%;font-size:13px}
+.oaTabela th,.oaTabela td{padding:7px 8px;border-bottom:1px solid var(--linha);text-align:center;white-space:nowrap}
+.oaTabela thead th{color:var(--suave);font-weight:500}.oaTabela small{display:block;color:var(--apagado);font-size:11px;font-weight:400}
+.oaTabela tbody th{text-align:left;font-weight:600}
+.oaTabela .melhor{background:var(--tintaFundo)}
+.oaPonto{min-width:30px;padding:3px 6px;border-radius:4px;border:1px solid var(--linha);cursor:pointer;color:var(--texto);font-variant-numeric:tabular-nums;
+ background:color-mix(in srgb,var(--tinta) calc(var(--t)*100%),var(--placa2))}
+.oaPonto:hover{border-color:var(--tinta2)}
+
+.oaAcoes{margin-top:6px;gap:12px}.oaAcoes .btn{padding:5px 10px;font-size:12.5px}
+.rot{display:block;color:var(--suave);font-size:12.5px;margin:4px 0 5px}
+.pontos{list-style:none;margin:14px 0 0;padding:0}
+.pontos li{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:10px 0;border-top:1px solid var(--linha)}
+.pontos li .t{flex:1 1 100%;min-width:0}.pontos li .t b{display:block}.pontos li .t span{color:var(--suave);font-size:12.5px}
+.pontos li .btn{padding:5px 10px;font-size:12.5px}
+.pontos li.vazio{color:var(--apagado)}
+.ptMini{width:72px;height:54px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--linha);cursor:zoom-in;flex:none;background:#000}
+.ptMini.vazio{display:grid;place-items:center;font-size:10.5px;color:var(--apagado);cursor:default;background:var(--placa2)}
+.ptMini.g{width:96px;height:72px}
+.pontos li .t{flex:1 1 calc(100% - 90px)}
+.ptOa{display:inline-flex;gap:8px;align-items:center}
+.ptGrande{display:block;max-width:100%;max-height:70vh;margin:0 auto;image-rendering:pixelated;border-radius:4px}
+.colar{border:1px dashed #4a443d;border-radius:6px;padding:14px;text-align:center;color:var(--texto);margin-bottom:6px;cursor:text}
+.colar:focus{border-color:var(--tinta2);outline:none}.colar span{display:block;color:var(--suave);font-size:12.5px;margin-top:4px}
+.colar img{display:block;max-width:100%;max-height:200px;margin:0 auto;image-rendering:pixelated}
+
 /* testar e exportar */
 .acoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .acoes p{color:var(--suave);margin:0 0 12px}
@@ -842,6 +965,7 @@ footer.aberto #log{height:190px;padding-bottom:10px}
  <button class="nav" data-a="textos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Textos</button>
  <button class="nav" data-a="imagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>Imagens</button>
  <button class="nav" data-a="skins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3l4 3 4-3 5 4-3 4v10H6V11L3 7z"/></svg>Skins</button>
+ <button class="nav" data-a="capitulos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>Capítulos</button>
  <button class="nav" data-a="testar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4l13 8-13 8z"/></svg>Testar no jogo</button>
  <button class="nav" data-a="exportar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Lançar e pastas</button>
  <button class="nav" data-a="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Configurações</button>
@@ -905,6 +1029,13 @@ footer.aberto #log{height:190px;padding-bottom:10px}
 
 <div class="dlg" id="dlg"><div class="caixa" id="dlgCaixa"></div></div>
 
+<section id="capitulos">
+ <div class="fila" style="margin-bottom:6px"><h2 style="margin:0;flex:1">Capítulos novos</h2>
+  <button class="btn pri" onclick="novoCap()">Novo capítulo</button><button class="btn" onclick="abre('capitulos/LEIA-ME.md')">Como escrever</button></div>
+ <p class="sub">Cada capítulo é um arquivo de texto em <b>capitulos</b>, com as cenas e quem joga o Kira Game. Ligado, ele entra no lugar de um capítulo do jogo na próxima ROM. Desligado, o original volta.</p>
+ <div class="skins" id="listaCaps"></div>
+</section>
+
 <section id="testar">
  <h2>Testar no jogo</h2><p class="sub">Gera a ROM com tudo o que você fez e abre no melonDS.</p>
  <div class="acoes">
@@ -912,6 +1043,9 @@ footer.aberto #log{height:190px;padding-bottom:10px}
    <label class="chk" style="margin-bottom:12px"><input type="checkbox" id="limpo"> Apagar o save antes, pra ver as telas do começo</label><br>
    <div class="fila"><button class="btn pri" onclick="faz('tudo',{limpo:$('#limpo').checked})">Gerar e jogar</button>
    <button class="btn" onclick="faz('jogar',{limpo:$('#limpo').checked})">Só abrir o jogo</button></div></div>
+  <div class="placa" id="placaPontos"><h3>Pontos de teste</h3><p>Estados salvos do melonDS, pra cair direto numa cena. Gere a ROM e abra o jogo, avance até <b>uma fala antes</b> da cena e aperte <b>Shift+F1</b>. Depois, guarde aqui.</p>
+   <div class="fila"><button class="btn pri" onclick="dlgPonto()">Guardar ponto de teste</button></div>
+   <ul class="pontos" id="listaPontos"></ul></div>
   <div class="placa"><h3>Atualização automática</h3><p>Com isto ligado, cada vez que você salva uma tradução, imagem ou mod o jogo é gerado e reaberto sozinho. Salve no jogo antes, porque ele reinicia.</p>
    <div class="interruptor"><div class="chave" id="chave" role="switch" tabindex="0" onclick="vigia()" onkeydown="if(event.key==' '||event.key=='Enter')vigia()"></div><span id="chaveTxt"></span></div></div>
   <div class="placa"><h3>Conferir antes de jogar</h3><p>Páginas no navegador pra revisar tudo de uma vez.</p>
@@ -959,9 +1093,22 @@ async function api(u,d){const r=await fetch(u,d?{method:'POST',body:JSON.stringi
 let avT;function avisa(t,erro){const a=$('#aviso');a.textContent=t;a.className='aviso'+(erro?' erro':'');a.style.display='block';clearTimeout(avT);avT=setTimeout(()=>a.style.display='none',4200)}
 async function faz(nome,extra){const r=await api('/api/acao',Object.assign({nome},extra||{}));if(!r.ok)avisa(r.msg||r.erro,true);else{rodape.classList.add('aberto');status()}}
 async function abre(p,gimp){const r=await api('/api/abrir',{p,gimp:!!gimp});if(!r.ok)avisa('Ainda não existe: '+p,true)}
-function vai(a){history.replaceState(null,'','#'+a);document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.a==a));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==a));
- if(a=='textos'&&!TX.length)carregaTextos();if(a=='imagens'&&!IM.length)carregaImagens();if(a=='skins')carregaSkins()}
+function vai(a){if(a=='testar')carregaPontos();history.replaceState(null,'','#'+a);document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.a==a));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==a));
+ if(a=='textos'&&!TX.length)carregaTextos();if(a=='imagens'&&!IM.length)carregaImagens();if(a=='skins')carregaSkins();if(a=='capitulos')carregaCaps()}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>vai(b.dataset.a));
+
+// ---------- capítulos novos
+async function carregaCaps(){const r=await api('/api/capitulos');const el=$('#listaCaps');
+ if(!r.capitulos.length){el.innerHTML='<p class="sub">Nenhum capítulo ainda. Clique em Novo capítulo.</p>';return}
+ el.innerHTML=r.capitulos.map(c=>`<div class="placa"><h3>${esc(c.titulo||c.nome)}</h3>
+  <p class="sub" style="margin:4px 0 10px">${c.substitui?'No lugar do capítulo '+c.substitui:'Sem o "substitui"'}${c.jogadores?' · Kira Game: '+esc(c.jogadores):''}</p>
+  <div class="fila"><label class="chk"><input type="checkbox" ${c.ativo?'checked':''} onchange="ligaCap('${c.arquivo}',this.checked)"> Ligado</label>
+  <button class="btn" onclick="abre('${c.arquivo}')">Editar</button>
+  <button class="btn pri" onclick="jogaCap('${c.arquivo}',${c.ativo})">Gerar e jogar</button></div></div>`).join('')}
+async function ligaCap(arquivo,on){const r=await api('/api/capitulo',{acao:on?'ligar':'desligar',arquivo});avisa(r.msg,!r.ok);carregaCaps()}
+async function jogaCap(arquivo,ativo){if(!ativo){const r=await api('/api/capitulo',{acao:'ligar',arquivo});if(!r.ok){avisa(r.msg,true);return}}
+ avisa('Gerando a ROM com o capítulo. Entre no capítulo que ele substitui no modo história.');faz('tudo',{limpo:false});carregaCaps()}
+async function novoCap(){const nome=prompt('Nome do capítulo novo:');if(!nome)return;const r=await api('/api/capitulo',{acao:'novo',nome});avisa(r.msg,!r.ok);carregaCaps()}
 
 // ---------- status e início
 const PASSOS=[['Planilhas de tradução','Criar planilhas','planilha'],['Referência em inglês','Puxar o inglês','ingles'],['Imagens com texto preparadas','Preparar imagens','imagens'],['melonDS configurado','Configurar','#config'],['ROM gerada (dn1_patched.nds)','Gerar e jogar','tudo']];
@@ -1053,6 +1200,7 @@ async function carregaSkins(){SK=await api('/api/skins');const L=SK.filter(s=>s.
    ${s.ativa?`<span class="ordem"><button title="Subir (vence as de baixo)" ${s.posicao==1?'disabled':''} onclick='opSkin("subir",${JSON.stringify(s.nome)})'>▲</button><button title="Descer" ${s.posicao==L?'disabled':''} onclick='opSkin("descer",${JSON.stringify(s.nome)})'>▼</button></span>`:''}
    ${s.atual?'':`<button class="btn" onclick='opSkin("atual",${JSON.stringify(s.nome)})'>Receber os mods</button>`}
    <button class="btn" onclick='verSkin(${JSON.stringify(s.nome)})'>Ver imagens</button>
+   <button class="btn" onclick='linhaTempo(${JSON.stringify(s.nome)})'>Onde aparece</button>
    ${SK.length>1?`<button class="btn" onclick='dlgTrazer(${JSON.stringify(s.nome)})'>Trazer de outra skin</button>`:''}
    <button class="btn" onclick='dlgEditar(${JSON.stringify(s.nome)})'>Editar</button>
    <button class="btn" onclick='dlgVariar(${JSON.stringify(s.nome)})'>Variar cores</button>
@@ -1062,7 +1210,57 @@ async function carregaSkins(){SK=await api('/api/skins');const L=SK.filter(s=>s.
    <button class="btn" onclick='dlgApagar(${JSON.stringify(s.nome)})'>Apagar</button></div></div></article>`).join('');
  document.querySelectorAll('#listaSkins canvas').forEach(c=>OBS.observe(c))}
 async function opSkin(acao,nome,extra){const r=await api('/api/skin',Object.assign({acao,nome},extra||{}));avisa(r.msg,!r.ok);if(r.ok){fechaDlg();carregaSkins();status();IM=[]}return r.ok}
-function abreDlg(h){$('#dlgCaixa').innerHTML=h;$('#dlg').classList.add('on');const i=$('#dlgCaixa input');if(i)i.focus()}
+let PT={pontos:[],estados:[]};
+async function carregaPontos(){PT=await api('/api/pontos');if(!window.CAPS_OA&&PT.pontos.some(p=>p.cap)){window.CAPS_OA=(await api('/api/aparicoes?skin=_')).capitulos}const el=$('#listaPontos');if(!el)return;
+ const caps=Object.fromEntries((window.CAPS_OA||[]).map(c=>[c.id,c]));
+ el.innerHTML=PT.pontos.length?PT.pontos.slice().reverse().map(p=>`<li>${miniPonto(p)}<div class="t"><b>${esc(p.nome)}</b><span>${p.cap&&caps[p.cap]?esc(caps[p.cap].nome+' · '+caps[p.cap].titulo)+' · ':''}${esc(p.criado)}</span></div>
+  <button class="btn" onclick='abrePonto(${JSON.stringify(p.id)})'>Abrir aqui</button><button class="btn" onclick='dlgImagemPonto(${JSON.stringify(p.id)})'>${p.imagem?'Trocar imagem':'Pôr imagem'}</button><button class="btn" title="Apagar" onclick='apagaPonto(${JSON.stringify(p.id)},${JSON.stringify(p.nome)})'>Apagar</button></li>`).join('')
+  :'<li class="vazio">Nenhum ponto guardado ainda.</li>'}
+function miniPonto(p,grande){return p.imagem?`<img class="ptMini${grande?' g':''}" alt="Cena do ponto ${esc(p.nome)}" src="/f/${encodeURI(p.imagem)}?${p.v}" onclick='verImagemPonto(${JSON.stringify(p.imagem)},${p.v},${JSON.stringify(p.nome)})'>`:(grande?'':`<div class="ptMini vazio" title="Sem imagem">sem imagem</div>`)}
+function verImagemPonto(src,v,nome){abreDlg(`<h3>${esc(nome)}</h3><img class="ptGrande" alt="Cena do ponto" src="/f/${encodeURI(src)}?${v}"><div class="fila" style="margin-top:12px"><button class="btn pri" onclick="fechaDlg()">Fechar</button></div>`,true)}
+let IMG_PT='';
+function campoImagem(){IMG_PT='';return `<label class="rot">Print da cena (opcional)</label>
+ <div class="colar" id="colar" tabindex="0">Aperte <b>Ctrl+V</b> aqui pra colar um print<br><span>ou <label class="lnk" for="imgArq">escolha um arquivo</label>. Dica: <b>Win+Shift+S</b> recorta só a janela do melonDS.</span></div>
+ <input type="file" id="imgArq" accept="image/*" hidden>`}
+function ligaCampoImagem(){const z=$('#colar'),f=$('#imgArq');
+ const usa=file=>{if(!file||!file.type.startsWith('image/'))return;const r=new FileReader();r.onload=()=>{IMG_PT=r.result;z.innerHTML=`<img alt="Print colado" src="${IMG_PT}"><span>Ctrl+V de novo pra trocar</span>`};r.readAsDataURL(file)};
+ document.onpaste=e=>{if(!$('#colar'))return;const it=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();usa(it.getAsFile())}};
+ f.onchange=()=>usa(f.files[0]);z.ondragover=e=>e.preventDefault();z.ondrop=e=>{e.preventDefault();usa(e.dataTransfer.files[0])}}
+function dlgImagemPonto(id){const p=PT.pontos.find(x=>x.id==id);abreDlg(`<h3>Imagem do ponto: ${esc(p.nome)}</h3>${campoImagem()}
+ <div class="fila" style="margin-top:12px"><button class="btn pri" onclick='salvaImagemPonto(${JSON.stringify(id)})'>Salvar imagem</button><button class="btn" onclick="fechaDlg()">Cancelar</button></div>`);ligaCampoImagem();$('#colar').focus()}
+async function salvaImagemPonto(id){if(!IMG_PT){avisa('Cole um print ou escolha um arquivo antes.',1);return}
+ const r=await api('/api/ponto',{so_imagem:1,id,imagem:IMG_PT});avisa(r.msg,!r.ok);if(r.ok){fechaDlg();await carregaPontos();if(ISEL)ondeAparece(ISEL)}}
+function abrePonto(id){avisa('Gerando a ROM. Quando o jogo abrir, aperte F1.');faz('ponto',{id})}
+async function apagaPonto(id,nome){if(!confirm('Apagar o ponto "'+nome+'"? Ele fica guardado em backups\\pontos_apagados.'))return;
+ const r=await api('/api/ponto',{apagar:1,id});avisa(r.msg,!r.ok);carregaPontos()}
+async function dlgPonto(cap){await carregaPontos();if(!window.CAPS_OA){const a=await api('/api/aparicoes?skin=_');window.CAPS_OA=a.capitulos}
+ if(!PT.estados.length){abreDlg(`<h3>Guardar ponto de teste</h3><p class="sub">Não achei nenhum estado salvo do melonDS pra ROM de teste.</p>
+  <ol class="sub" style="padding-left:18px"><li>Clique em <b>Gerar e jogar</b>.</li><li>No jogo, avance até <b>uma fala antes</b> do personagem aparecer.</li><li>Aperte <b>Shift+F1</b> pra salvar no espaço 1.</li><li>Volte aqui e clique em Guardar de novo.</li></ol>
+  <p class="dica">Se você já salvou e mesmo assim aparece esta mensagem, o melonDS pode estar configurado pra guardar os estados em outra pasta. Nas configurações dele, deixe a pasta de estados vazia (ao lado da ROM).</p>
+  <div class="fila"><button class="btn pri" onclick="fechaDlg()">Entendi</button></div>`);return}
+ const quando=t=>new Date(t*1000).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+ abreDlg(`<h3>Guardar ponto de teste</h3>
+  <label class="rot" for="ptNome">Nome</label><input type="text" id="ptNome" placeholder="Ex.: Cap. 5, Soichiro no escritório">
+  <label class="rot" for="ptCap">Capítulo</label><select id="ptCap" style="width:100%;margin-bottom:10px"><option value="">(não sei)</option>${CAPS_OA.map(c=>`<option value="${c.id}" ${c.id==cap?'selected':''}>${esc(c.nome+' · '+c.titulo)}</option>`).join('')}</select>
+  <label class="rot" for="ptEsp">Estado do melonDS</label><select id="ptEsp" style="width:100%;margin-bottom:10px">${PT.estados.map(e=>`<option value="${e.espaco}">Espaço ${e.espaco} · salvo em ${quando(e.quando)}</option>`).join('')}</select>
+  ${campoImagem()}
+  <p class="dica">Confira se o estado foi salvo <b>uma fala antes</b> do retrato aparecer. Se o retrato já estava na tela, o jogo mostra a versão antiga ao carregar.</p>
+  <div class="fila" style="margin-top:10px"><button class="btn pri" onclick="salvaPonto()">Guardar</button><button class="btn" onclick="fechaDlg()">Cancelar</button></div>`);ligaCampoImagem()}
+async function salvaPonto(){const r=await api('/api/ponto',{nome:$('#ptNome').value,cap:$('#ptCap').value,espaco:+$('#ptEsp').value,imagem:IMG_PT});
+ if(!r.ok){avisa(r.msg,1);return}fechaDlg();avisa(r.msg);carregaPontos();if(ISEL)ondeAparece(ISEL)}
+async function linhaTempo(nome){const r=await api('/api/aparicoes?skin='+encodeURIComponent(nome));
+ if(!r.linhas.length){abreDlg(`<h3>Onde aparece: ${esc(nome)}</h3><p class="sub">Esta skin não muda nenhum retrato de personagem${r.sem_retrato?' (as imagens dela são de menus, cenários ou outras telas)':''}. Teste pelo jogo normalmente.</p><div class="fila"><button class="btn pri" onclick="fechaDlg()">Fechar</button></div>`);return}
+ const cab=r.capitulos.map(c=>`<th title="${esc(c.nome+' · '+c.titulo)}" class="${c.id==r.melhor?'melhor':''}">${esc(c.nome.replace('Capítulo ','Cap. '))}${c.titulo.match(/rota|início/)?'<small>'+esc(c.titulo)+'</small>':''}</th>`).join('');
+ const lin=r.linhas.map(l=>`<tr><th scope="row">${esc(l.nome)}<small>${l.imagens.length} ${l.imagens.length==1?'imagem':'imagens'}</small></th>${r.capitulos.map(c=>{const v=l.caps[c.id];
+  return v?`<td class="${c.id==r.melhor?'melhor':''}" title="${v.falas} falas; a primeira é a ${v.posicao}ª do capítulo"><button class="oaPonto" onclick='fechaDlg();${v.primeira?`irFala(${JSON.stringify(c.id+'.bin')},${v.primeira.idx})`:''}' style="--t:${Math.min(1,v.falas/40)}">${v.falas}</button></td>`:`<td class="${c.id==r.melhor?'melhor':''}"></td>`}).join('')}</tr>`).join('');
+ const m=r.capitulos.find(c=>c.id==r.melhor);
+ abreDlg(`<h3>Onde aparece: ${esc(nome)}</h3>
+  <p class="sub" style="margin:0 0 12px">Quantas falas cada personagem desta skin tem em cada capítulo da história. Clique num número pra ir até a primeira fala dele.</p>
+  <div class="oaTabela"><table><thead><tr><th></th>${cab}</tr></thead><tbody>${lin}</tbody></table></div>
+  ${m?`<p style="margin:12px 0 4px">Pra testar mais rápido: <b>${esc(m.nome)}</b> (${esc(m.titulo)}), que tem mais personagens desta skin falando cedo.</p>`:''}
+  ${r.sem_retrato?`<p class="dica">${r.sem_retrato} ${r.sem_retrato==1?'imagem da skin não é retrato':'imagens da skin não são retratos'} e não ${r.sem_retrato==1?'entra':'entram'} na tabela.</p>`:''}
+  <div class="fila" style="margin-top:12px"><button class="btn pri" onclick="fechaDlg()">Fechar</button></div>`,true)}
+function abreDlg(h,largo){$('#dlgCaixa').innerHTML=h;$('#dlgCaixa').classList.toggle('larga',!!largo);$('#dlg').classList.add('on');const i=$('#dlgCaixa input');if(i)i.focus()}
 function fechaDlg(){$('#dlg').classList.remove('on')}
 $('#dlg').onclick=e=>{if(e.target.id=='dlg')fechaDlg()};
 function dlgCriar(){abreDlg(`<h3>Nova skin</h3><label class="sub">Nome</label><input type="text" id="dNome" placeholder="Ex.: Light de terno">
@@ -1139,10 +1337,28 @@ async function mostra(k){ISEL=IM.find(i=>i.tipo+'/'+i.rel==k);
  <button class="btn" onclick="usaRef()" title="Abre uma cópia no GIMP, fora das skins. Bom pra recortar roupas e partes.">Usar como referência</button>
  ${i.mod&&i.tipo=='IMG'?`<button class="btn" onclick="previaDS()" title="Mostra como o mod vai ficar no jogo, sem gerar a ROM">Prévia no DS</button>`:''}</div>
  <div id="previaDS"></div>
+ <div id="ondeAparece"></div>
  ${i.mod?`<div class="placa" style="margin-top:16px;background:var(--placa2)"><h3>Levar as mudanças de cor pra outras imagens</h3>
  <p class="sub" style="margin:0 0 10px">Aplica as mesmas trocas de cor deste mod em todas as imagens cujo nome contém o texto abaixo.</p>
  <div class="fila"><input type="text" id="padrao" value="${esc(nome.replace(/[ud]$/,''))}"><label class="chk"><input type="checkbox" id="forcar"> Substituir mods que já existem</label>
- <button class="btn" onclick="faz('replicar',{origem:'${esc(nome)}',padrao:$('#padrao').value,forcar:$('#forcar').checked})">Aplicar</button></div></div>`:''}`}
+ <button class="btn" onclick="faz('replicar',{origem:'${esc(nome)}',padrao:$('#padrao').value,forcar:$('#forcar').checked})">Aplicar</button></div></div>`:''}`;
+ ondeAparece(i)}
+async function ondeAparece(i){const [r]=await Promise.all([api('/api/aparicoes?tipo='+encodeURIComponent(i.tipo)+'&rel='+encodeURIComponent(i.rel)),carregaPontos()]);
+ if(ISEL!==i||!r.retrato)return;const box=$('#ondeAparece');if(!box)return;window.CAPS_OA=r.capitulos;
+ const pontosCap=c=>PT.pontos.filter(p=>p.cap==c).map(p=>`<span class="ptOa">${miniPonto(p,true)}<button class="btn pri" onclick='abrePonto(${JSON.stringify(p.id)})' title="Gera a ROM e abre o jogo neste ponto (aperte F1)">Abrir aqui: ${esc(p.nome)}</button></span>`).join('');
+ const nomeCap=Object.fromEntries(r.capitulos.map(c=>[c.id,c]));
+ const lin=r.lista.map(v=>{const c=nomeCap[v.cap],f=v.primeira;
+  return `<li><div class="oaCap"><b>${esc(c.nome)}</b> <span>${esc(c.titulo)}</span><span class="oaN">${v.falas} ${v.falas==1?'fala':'falas'}</span></div>
+  ${f?`<div class="oaFala">Primeira fala, a ${v.posicao}ª do capítulo: <span lang="ja">${esc(f.jp.replace(/\|/g,' '))}</span>${f.pt?`<br><span class="oaPt">${esc(f.pt.replace(/\|/g,' '))}</span>`:''}</div>
+  `:`<div class="oaFala">Primeira fala: a ${v.posicao}ª do capítulo.</div>`}
+  <div class="fila oaAcoes">${pontosCap(v.cap)}${f?`<button class="lnk" onclick='irFala(${JSON.stringify(v.cap+'.bin')},${f.idx})'>Ver no texto</button>`:''}<button class="lnk" onclick='dlgPonto(${JSON.stringify(v.cap)})'>Guardar ponto neste capítulo</button></div></li>`}).join('');
+ box.innerHTML=`<div class="placa oa"><h3>Onde aparece: ${esc(r.nome)}</h3>
+  ${r.lista.length?`<p class="sub" style="margin:0 0 10px">Na história, ${esc(r.nome)} fala em ${r.lista.length} de ${r.capitulos.length} partes. Pra ver este retrato no jogo, escolha o capítulo na seleção de capítulos e avance até a fala indicada.</p><ol class="oaLista">${lin}</ol>`
+   :`<p class="sub" style="margin:0">Este personagem não fala nas cenas da história. Ele pode aparecer só nas partidas do Kira Game.</p>`}
+  <p class="dica">Conta as falas do personagem, não a expressão exata: o retrato pode ser outro dele na mesma cena.</p></div>`}
+async function irFala(secao,idx){vai('textos');document.querySelectorAll('#arqSel button').forEach(x=>x.classList.toggle('on',x.dataset.v=='scenario'));
+ await carregaTextos();CAP=secao;const L=filtroT(),p=L.findIndex(t=>t.idx==idx);PAGT=Math.max(0,Math.floor(p/POR_T));edita(idx);
+ const el=document.querySelector('#linhas .ln.on');if(el)el.scrollIntoView({block:'center'})}
 async function previaDS(){const i=ISEL,box=$('#previaDS');
  box.innerHTML='<div class="placa pds"><p class="sub" style="margin:0">Simulando as cores do DS…</p></div>';
  const r=await api('/api/previa_ds',{tipo:i.tipo,rel:i.rel,png:i.mod,original:(ST.modo_ingles&&i.en)?i.en:i.jp});

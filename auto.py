@@ -555,6 +555,10 @@ def gerar_centering():
 
 def repack():
     gerar_centering()
+    if os.path.isfile(os.path.join(BASE, "capitulo.py")):  # capítulos novos ligados (ou volta os originais)
+        if not rodar_pipenv(["capitulo.py", "gerar"]):
+            print("  [ERRO] um capítulo novo tem erro (veja acima): conserte ou desligue ele na aba Capítulos")
+            return False
     if os.path.isdir(os.path.join(DATA, "work_IMG")):
         rodar_pipenv(["auto_cores.py", "paletas"])  # cores novas nos mods -> paleta
     if not os.path.isfile(FONTES[0]):
@@ -601,6 +605,127 @@ def jogar(limpo=False):
     proc = subprocess.Popen([config()["melonds"], ROM])
     print("  [ok] abrindo o jogo...")
     return proc
+
+
+# ================================================================ pontos de teste
+# O melonDS guarda os estados dos espaços 1 a 8 ao lado da ROM (dn1_patched.ml1 ... .ml8).
+# Um ponto de teste é uma cópia de um desses estados, com nome e capítulo.
+PONTOS = os.path.join(BASE, "pontos_teste")
+PONTOS_LISTA = os.path.join(PONTOS, "pontos.json")
+
+
+def _ler_pontos():
+    if os.path.isfile(PONTOS_LISTA):
+        with open(PONTOS_LISTA, encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+
+def _gravar_pontos(lista):
+    os.makedirs(PONTOS, exist_ok=True)
+    with open(PONTOS_LISTA, "w", encoding="utf-8") as f:
+        json.dump(lista, f, ensure_ascii=False, indent=1)
+
+
+def estados_da_rom():
+    """Estados salvos no melonDS pra ROM de teste: [{espaco, quando}] do mais novo pro mais velho."""
+    out = []
+    for n in range(1, 9):
+        p = ROM[:-4] + ".ml%d" % n
+        if os.path.isfile(p):
+            out.append({"espaco": n, "quando": os.path.getmtime(p)})
+    return sorted(out, key=lambda e: -e["quando"])
+
+
+def _gravar_imagem_ponto(pid, imagem):
+    """imagem = data URL (data:image/png;base64,...) colada no painel. Guarda como PNG reduzido."""
+    import base64
+    import io
+    from PIL import Image
+    if not imagem or "," not in imagem:
+        return False
+    try:
+        bruto = base64.b64decode(imagem.split(",", 1)[1])
+        im = Image.open(io.BytesIO(bruto)).convert("RGB")
+    except Exception:
+        return False
+    if im.width > 640:
+        im = im.resize((640, round(im.height * 640 / im.width)), Image.LANCZOS)
+    os.makedirs(PONTOS, exist_ok=True)
+    im.save(os.path.join(PONTOS, pid + ".png"))
+    return True
+
+
+def imagem_ponto(pid, imagem):
+    if not any(p["id"] == pid for p in _ler_pontos()):
+        return {"ok": False, "msg": "Esse ponto não existe mais."}
+    if not _gravar_imagem_ponto(pid, imagem):
+        return {"ok": False, "msg": "Não consegui ler a imagem. Cole um print (Ctrl+V) ou escolha um arquivo PNG ou JPG."}
+    return {"ok": True, "msg": "Imagem do ponto atualizada."}
+
+
+def listar_pontos():
+    lista = [p for p in _ler_pontos() if os.path.isfile(os.path.join(PONTOS, p["arquivo"]))]
+    for p in lista:
+        img = os.path.join(PONTOS, p["id"] + ".png")
+        p["imagem"] = os.path.relpath(img, BASE).replace("\\", "/") if os.path.isfile(img) else ""
+        p["v"] = int(os.path.getmtime(img)) if p["imagem"] else 0
+    return {"pontos": lista, "estados": estados_da_rom(),
+            "pasta_rom": os.path.relpath(os.path.dirname(ROM), BASE)}
+
+
+def guardar_ponto(nome, cap="", espaco=0, imagem=""):
+    """Copia o estado do espaço indicado (ou o mais recente) pra pasta dos pontos de teste."""
+    nome = (nome or "").strip()
+    if not nome:
+        return {"ok": False, "msg": "Dê um nome pro ponto de teste."}
+    estados = estados_da_rom()
+    if not estados:
+        return {"ok": False, "msg": "Não achei nenhum estado salvo do melonDS. No jogo, aperte Shift+F1 "
+                                    "uma fala antes da cena e tente de novo."}
+    esc = next((e for e in estados if e["espaco"] == int(espaco or 0)), estados[0])
+    origem = ROM[:-4] + ".ml%d" % esc["espaco"]
+    pid = time.strftime("%Y%m%d-%H%M%S")
+    arquivo = pid + ".ml"
+    os.makedirs(PONTOS, exist_ok=True)
+    shutil.copy2(origem, os.path.join(PONTOS, arquivo))
+    lista = _ler_pontos()
+    lista.append({"id": pid, "nome": nome[:80], "cap": cap, "arquivo": arquivo,
+                  "criado": time.strftime("%d/%m/%Y %H:%M"), "espaco": esc["espaco"]})
+    _gravar_pontos(lista)
+    if imagem:
+        _gravar_imagem_ponto(pid, imagem)
+    return {"ok": True, "msg": "Ponto de teste \"%s\" guardado (do espaço %d)." % (nome, esc["espaco"])}
+
+
+def apagar_ponto(pid):
+    lista = _ler_pontos()
+    p = next((x for x in lista if x["id"] == pid), None)
+    if not p:
+        return {"ok": False, "msg": "Esse ponto não existe mais."}
+    guarda = os.path.join(BACKUPS, "pontos_apagados")
+    os.makedirs(guarda, exist_ok=True)
+    for arq in (p["arquivo"], pid + ".png"):
+        src = os.path.join(PONTOS, arq)
+        if os.path.isfile(src):
+            shutil.move(src, os.path.join(guarda, arq))
+    _gravar_pontos([x for x in lista if x["id"] != pid])
+    return {"ok": True, "msg": "Ponto apagado (guardado em backups\\pontos_apagados)."}
+
+
+def preparar_ponto(pid):
+    """Coloca o ponto no espaço 1 da ROM de teste. O espaço 1 anterior fica guardado."""
+    p = next((x for x in _ler_pontos() if x["id"] == pid), None)
+    if not p or not os.path.isfile(os.path.join(PONTOS, p["arquivo"])):
+        print("  [ERRO] ponto de teste não encontrado")
+        return False
+    espaco1 = ROM[:-4] + ".ml1"
+    os.makedirs(os.path.dirname(ROM), exist_ok=True)
+    if os.path.isfile(espaco1):
+        shutil.copy2(espaco1, os.path.join(PONTOS, "espaco1_anterior.ml"))
+    shutil.copy2(os.path.join(PONTOS, p["arquivo"]), espaco1)
+    print("  [ok] ponto \"%s\" no espaço 1: no jogo, aperte F1" % p["nome"])
+    return True
 
 
 # ================================================================ vigiar
@@ -1350,6 +1475,154 @@ def imagens_da_skin(nome):
                 if a.endswith(".png"):
                     out.append(tipo + "/" + os.path.relpath(os.path.join(pasta, a), raiz).replace("\\", "/"))
     return sorted(out)
+
+
+# ---------------------------------------------------------------- onde cada personagem aparece
+# Cada fala dos arquivos da história guarda o número de quem fala. Esse número é o mesmo
+# dos retratos: special/char003u.png e NSBMD/char03xxx são o personagem 3.
+CAPITULOS = [
+    ("deathnote01_05", "Capítulo 1", "Renascimento"),
+    ("deathnote02_06", "Capítulo 2", "Viciado em Doces"),
+    ("deathnote03_02", "Capítulo 3", "Encontro"),
+    ("deathnote04_02", "Capítulo 4", "Perseguição"),
+    ("deathnote05_01", "Capítulo 5", "Colapso"),
+    ("deathnote06_04", "Capítulo 6", "Amor"),
+    ("deathnote07_03", "Capítulo 7", "Vigilância"),
+    ("deathnote08_01", "Capítulo 8", "Infiltração"),
+    ("deathnote09_02", "Capítulo 9", "Confronto"),
+    ("deathnote10_03", "Capítulo 10", "Fim"),
+    ("deathnote11_01", "Capítulo 11", "início"),
+    ("deathnote11a_01", "Capítulo 11", "uma das rotas"),
+    ("deathnote11b_01", "Capítulo 11", "a outra rota"),
+]
+# Nomes confirmados pelas falas (o resto aparece como "Personagem N")
+NOMES_PERSONAGENS = {0: "Light", 1: "L (Ryuzaki)", 3: "Soichiro Yagami", 4: "Matsuda", 19: "Ryuk"}
+
+
+def nome_personagem(n):
+    return NOMES_PERSONAGENS.get(n, "Personagem %d" % n)
+
+
+def personagem_da_imagem(tipo, rel):
+    """Número do personagem de um retrato, ou None se a imagem não for retrato."""
+    base = os.path.basename(rel)
+    m = re.match(r"char(\d{3})[ud]\.png$", base) if tipo == "IMG" else re.match(r"char(\d{2})\d{3}[a-z]_", base)
+    return int(m.group(1)) if m else None
+
+
+def falantes_do_arquivo(caminho):
+    """Lista com o número de quem fala em cada frase, na ordem da planilha (-1 = narração)."""
+    with open(caminho, "rb") as f:
+        d = f.read()
+    partes = struct.unpack_from("<I", d, 0)[0]
+    total = sum(struct.unpack_from("<I", d, 4 + 12 * k)[0] for k in range(partes))
+    o = 4 + 12 * partes
+    return [struct.unpack_from("<i", d, o + 16 * j)[0] for j in range(total)]
+
+
+def alinhar_frases(caminho, falantes, itens):
+    """Liga cada fala do arquivo à linha da planilha (a planilha pula frases vazias ou repetidas)."""
+    if len(itens) == len(falantes):
+        return itens
+    try:
+        import game
+        textos = [st.sjis for parte in game.readScenario(caminho) for st in parte.strings]
+    except Exception:
+        return [None] * len(falantes)
+    if len(textos) != len(falantes):
+        return [None] * len(falantes)
+    saida, j = [], 0
+    for t in textos:
+        t = t[:-4] if t.endswith("<1f>") else t
+        achou = None
+        for k in range(j, min(len(itens), j + 6)):
+            if itens[k]["jp"] == t:
+                achou = k
+                break
+        if achou is None:
+            saida.append(None)
+        else:
+            saida.append(itens[achou])
+            j = achou + 1
+    return saida
+
+
+def aparicoes():
+    """{"capitulos": [...], "personagens": {n: [{cap, falas, primeira}]}} a partir da história."""
+    pasta = os.path.join(DATA, "extract", "data", "data", "scenario")
+    _, _, itens = ler_planilha("scenario")
+    linhas, _ = ler(os.path.join(PASTA, "scenario.txt")) if itens else ([], None)
+    por_secao, secao = {}, ""
+    for i, linha in enumerate(linhas):
+        if linha.startswith("# ====="):
+            secao = linha.strip("# =").strip().replace(".bin", "")
+            continue
+        m = ITEM.match(linha)
+        if m:
+            chave, trad = separar(m.group(2))
+            if chave is not None:
+                por_secao.setdefault(secao, []).append({"idx": i, "num": int(m.group(1)), "jp": chave, "pt": trad})
+    caps, pers = [], {}
+    for ordem, (arq, nome, titulo) in enumerate(CAPITULOS):
+        caminho = os.path.join(pasta, arq + ".bin")
+        if not os.path.isfile(caminho):
+            continue
+        try:
+            falantes = falantes_do_arquivo(caminho)
+        except Exception:
+            continue
+        frases = alinhar_frases(caminho, falantes, por_secao.get(arq, []))
+        caps.append({"id": arq, "ordem": ordem, "nome": nome, "titulo": titulo, "falas": len(falantes)})
+        vistos = {}
+        for k, n in enumerate(falantes):
+            if n < 0:
+                continue
+            v = vistos.get(n)
+            if v is None:
+                v = vistos[n] = {"cap": arq, "falas": 0, "posicao": k + 1, "primeira": frases[k]}
+            elif v["primeira"] is None and frases[k] is not None:
+                v["primeira"], v["posicao"] = frases[k], k + 1
+            v["falas"] += 1
+        for n, v in vistos.items():
+            pers.setdefault(n, []).append(v)
+    return {"capitulos": caps, "personagens": pers}
+
+
+def aparicoes_imagem(tipo, rel):
+    n = personagem_da_imagem(tipo, rel)
+    if n is None:
+        return {"retrato": False}
+    a = aparicoes()
+    return {"retrato": True, "personagem": n, "nome": nome_personagem(n),
+            "capitulos": a["capitulos"], "lista": a["personagens"].get(n, [])}
+
+
+def aparicoes_skin(nome):
+    """Linha do tempo de uma skin: em quais capítulos aparece cada personagem que ela muda."""
+    quem = {}
+    for item in imagens_da_skin(nome):
+        tipo, rel = item.split("/", 1)
+        n = personagem_da_imagem(tipo, rel)
+        if n is not None:
+            quem.setdefault(n, []).append(item)
+    a = aparicoes()
+    linhas = []
+    for n in sorted(quem):
+        por_cap = {v["cap"]: v for v in a["personagens"].get(n, [])}
+        linhas.append({"personagem": n, "nome": nome_personagem(n), "imagens": quem[n],
+                       "caps": {c: {"falas": v["falas"], "posicao": v["posicao"],
+                                    "primeira": v["primeira"]} for c, v in por_cap.items()}})
+    # melhor capítulo pra testar: o que tem mais personagens da skin, e eles falando cedo
+    melhor = None
+    for c in a["capitulos"]:
+        presentes = [l for l in linhas if c["id"] in l["caps"]]
+        if not presentes:
+            continue
+        nota = (len(presentes), -max(l["caps"][c["id"]]["posicao"] for l in presentes))
+        if melhor is None or nota > melhor[0]:
+            melhor = (nota, c["id"])
+    return {"capitulos": a["capitulos"], "linhas": linhas, "melhor": melhor[1] if melhor else "",
+            "sem_retrato": len(imagens_da_skin(nome)) - sum(len(v) for v in quem.values())}
 
 
 def skin(acao, nome="", novo="", descricao="", graus=0, arquivo="", itens=None, substituir=False):

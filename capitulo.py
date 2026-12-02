@@ -1,21 +1,23 @@
 # -*- coding: utf-8 -*-
 r"""Capítulos novos para o Death Note: Kira Game.
 
-Você escreve o capítulo num arquivo de texto (.capitulo) e este programa gera:
-  - o roteiro (data/replace/data/data/script/storyNN.bin), no lugar do capítulo escolhido;
-  - as falas (data/replace/data/data/scenario/deathnote_tmp.bin, um arquivo de falas que o jogo não usa).
-Depois é só gerar a ROM como sempre (Gerar e jogar no painel, ou tool.py repack).
+Você escreve o capítulo num arquivo de texto (.capitulo) e liga ele. Cada capítulo ligado entra no lugar de um
+capítulo do jogo (substitui: N); dá para ligar vários, cada um num lugar. O programa gera:
+  - o roteiro de cada um (data/replace/data/data/script/storyNN.bin);
+  - as falas de todos juntos (data/replace/data/data/scenario/deathnote_tmp.bin, um arquivo que o jogo não usa).
+O painel roda o "gerar" sozinho antes de cada Gerar ROM.
 
 Uso:
-    python capitulo.py meu_capitulo.capitulo          gera os arquivos
-    python capitulo.py meu_capitulo.capitulo --texto  mostra o roteiro montado (para conferir)
-    python capitulo.py --desfazer 8                   apaga o capítulo novo e volta o capítulo 8 original
+    python capitulo.py ativar capitulos/yotsuba.capitulo     liga o capítulo (e gera)
+    python capitulo.py desativar capitulos/yotsuba.capitulo  desliga (o capítulo original volta)
+    python capitulo.py gerar                                  gera de novo todos os ligados
+    python capitulo.py lista                                  mostra os capítulos e quais estão ligados
+    python capitulo.py texto capitulos/yotsuba.capitulo      mostra o roteiro montado (para conferir)
 
-Precisa da extração da ROM (data/extract), como o resto da ferramenta: o roteiro novo usa as funções de apoio
-(esperar toque, abrir balão...) do roteiro original do capítulo 2 da sua ROM.
-
-O formato do .capitulo está explicado no exemplo capitulos/yotsuba.capitulo e em capitulos/LEIA-ME.md.
+Precisa da extração da ROM (data/extract): o roteiro novo usa as funções de apoio (esperar toque, abrir balão...)
+do roteiro original do capítulo 2 da sua ROM. O formato está em capitulos/LEIA-ME.md.
 """
+import json
 import os
 import re
 import struct
@@ -30,7 +32,8 @@ SCRIPT_ORIG = os.path.join(DATA, "extract", "data", "data", "script")
 SAIDA_SCRIPT = os.path.join(DATA, "replace", "data", "data", "script")
 SAIDA_CENARIO = os.path.join(DATA, "replace", "data", "data", "scenario")
 ARQ_FALAS = "deathnote_tmp.bin"
-PARTE_ANTES, PARTE_DEPOIS = 9500, 9501
+PARTE_BASE = 9500  # partes das falas: 9500 + 2 * ordem (antes) e + 1 (depois)
+ATIVOS = os.path.join(BASE, "capitulos", "ativos.json")
 
 PERSONAGENS = {
     "light": 0, "l": 1, "ryuzaki": 1, "misa": 2, "soichiro": 3, "matsuda": 4, "mogi": 5, "naomi": 6,
@@ -46,6 +49,21 @@ FUNDOS = {
     "l_e_light": 32, "escritorio": 33, "l_sentado": 34, "carro2": 43, "vidro_quebrado": 44, "quarto_rosa": 47,
     "light_sorriso": 48, "beiral": 54, "light_lua": 56, "light_mao": 57, "rem": 58, "rem_sepia": 64,
     "light_sepia": 65, "cidade_noite": 67, "faixa": 68, "nuvens": 69, "floresta": 88,
+}
+# O cartão de condições (model/bg/reqNNa) e o bônus vêm do capítulo de "condicoes" (o 1º Kira Game dele).
+CONDICOES = {
+    1: ("Kira", "vencer em até 3 turnos"),
+    2: ("L", "vencer com a dúvida do Matsuda em 0"),
+    3: ("Kira", "julgar o L na 1ª parte Kira"),
+    4: ("L", "prender o Kira na 1ª votação"),
+    5: ("L", "vencer com a confiança do Aizawa e do Matsuda em 100"),
+    6: ("L", "vencer com a confiança do Mogi e do Soichiro em 100"),
+    7: ("Kira", "ser preso até a 3ª votação (o objetivo é se fazer prender)"),
+    8: ("L", "vencer com a sua dúvida em 0"),
+    9: ("L", "vencer com a confiança do Higuchi, Namikawa e Ooi acima de 50"),
+    10: ("Kira", "vencer com a confiança de todos acima de 50"),
+    11: ("L", "prender o adorador do Kira"),
+    12: ("L", "vencer sem o adorador do Kira ser preso"),
 }
 LADOS = {"esquerda": (-48, 1), "direita": (48, 2), "centro": (0, 0)}
 
@@ -321,6 +339,10 @@ def params(cap, parte):
         return ids.index(c)
 
     l_slot, kira_slot = papel("l"), papel("kira")
+    papel_card = CONDICOES.get(cap["condicoes"], ("", ""))[0]
+    if parte == 0 and ((papel_card == "L" and l_slot != 0) or (papel_card == "Kira" and kira_slot != 0)):
+        print("  [aviso] o cartão do capítulo %d manda vencer como %s, mas você não é o %s neste capítulo. "
+              "Escolha outro 'condicoes' (veja capitulos/LEIA-ME.md)." % (cap["condicoes"], papel_card, papel_card))
     if l_slot >= 0 and l_slot == kira_slot:
         raise Erro("[kira game]: o L e o Kira não podem ser a mesma pessoa")
     if l_slot < 0 and kira_slot < 0:
@@ -409,7 +431,7 @@ ARQUIVOS_CAP = ["story01.bin", "story02.bin", "story03.bin", "story04.bin", "sto
                 "story07.bin", "story08.bin", "story09.bin", "story10.bin", "story11a.bin", "story11b.bin"]
 
 
-def roteiro(cap):
+def roteiro(cap, parte=PARTE_BASE):
     """O texto do roteiro (formato do kira_script.py) e as duas listas de falas."""
     base = os.path.join(SCRIPT_ORIG, "story02.bin")
     if not os.path.isfile(base):
@@ -422,7 +444,7 @@ def roteiro(cap):
     # As funções de apoio (wait_*) e as nativas do roteiro original; o resto é nosso.
     apoio = re.findall(r"^func wait_\w+ .*?^end_func\n", orig, re.S | re.M)
     nativas = re.findall(r"^native .*$", orig, re.M)
-    antes, depois = Cena(PARTE_ANTES), Cena(PARTE_DEPOIS)
+    antes, depois = Cena(parte), Cena(parte + 1)
     fa, cmds_a = fundo_inicial(cap["antes"])
     fd, cmds_d = fundo_inicial(cap["depois"])
     antes.gerar(cmds_a, fa)
@@ -478,38 +500,115 @@ def gravar_falas(caminho, partes):
         f.writeZero(16 - (f.tell() % 16))
 
 
-def main():
-    a = [x for x in sys.argv[1:] if not x.startswith("--")]
-    if "--desfazer" in sys.argv:
-        n = int(a[0]) if a else 0
-        for c in ([os.path.join(SAIDA_SCRIPT, ARQUIVOS_CAP[n - 1])] if 1 <= n <= 12 else []) + [os.path.join(SAIDA_CENARIO, ARQ_FALAS)]:
-            if os.path.isfile(c):
-                os.remove(c)
-                print("apagado", os.path.relpath(c, BASE))
-        print("Pronto: gere a ROM de novo e o capítulo original volta.")
-        return
-    if len(a) != 1:
-        sys.exit(__doc__)
-    try:
-        cap = ler(a[0])
-        txt, falas_a, falas_d = roteiro(cap)
-    except Erro as e:
-        sys.exit("[ERRO] " + str(e))
-    if "--texto" in sys.argv:
-        print(txt)
-        return
+def carregar_ativos():
+    if os.path.isfile(ATIVOS):
+        with open(ATIVOS, encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+
+def salvar_ativos(lista):
+    os.makedirs(os.path.dirname(ATIVOS), exist_ok=True)
+    with open(ATIVOS, "w", encoding="utf-8") as f:
+        json.dump(lista, f, indent=2, ensure_ascii=False)
+
+
+def rel(c):
+    return os.path.relpath(os.path.abspath(c), BASE).replace("\\", "/")
+
+
+def gerar_todos(silencioso=False):
+    """Gera os roteiros e o arquivo de falas de todos os capítulos ligados. Devolve False se algum tem erro."""
+    ativos = carregar_ativos()
+    falas_arq = os.path.join(SAIDA_CENARIO, ARQ_FALAS)
+    # Apaga o que foi gerado antes (lugares que não estão mais ligados voltam ao original).
+    marca = os.path.join(SAIDA_SCRIPT, "capitulos_gerados.json")
+    if os.path.isfile(marca):
+        with open(marca, encoding="utf-8") as f:
+            for nome in json.load(f):
+                c = os.path.join(SAIDA_SCRIPT, nome)
+                if os.path.isfile(c):
+                    os.remove(c)
+        os.remove(marca)
+    if os.path.isfile(falas_arq):
+        os.remove(falas_arq)
+    if not ativos:
+        if not silencioso:
+            print("Nenhum capítulo novo ligado: os capítulos do jogo ficam como são.")
+        return True
     os.makedirs(SAIDA_SCRIPT, exist_ok=True)
     os.makedirs(SAIDA_CENARIO, exist_ok=True)
-    tmp = os.path.join(DATA, "capitulo_gerado.txt")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(txt)
-    destino = os.path.join(SAIDA_SCRIPT, ARQUIVOS_CAP[cap["substitui"] - 1])
-    kira_script.asm(tmp, destino)
-    gravar_falas(os.path.join(SAIDA_CENARIO, ARQ_FALAS), [(PARTE_ANTES, falas_a), (PARTE_DEPOIS, falas_d)])
-    print("Capítulo '%s': %d falas antes, %d depois." % (cap["titulo"], len(falas_a), len(falas_d)))
-    print("  roteiro ->", os.path.relpath(destino, BASE), "(no lugar do capítulo %d)" % cap["substitui"])
-    print("  falas   ->", os.path.relpath(os.path.join(SAIDA_CENARIO, ARQ_FALAS), BASE))
-    print("Agora gere a ROM (Gerar e jogar). Para desfazer: python capitulo.py --desfazer %d" % cap["substitui"])
+    partes, gerados, lugares = [], [], {}
+    for k, arq in enumerate(ativos):
+        caminho = os.path.join(BASE, arq)
+        try:
+            cap = ler(caminho)
+            if cap["substitui"] in lugares:
+                raise Erro("o capítulo %d já é ocupado por %s" % (cap["substitui"], lugares[cap["substitui"]]))
+            lugares[cap["substitui"]] = arq
+            txt, falas_a, falas_d = roteiro(cap, PARTE_BASE + 2 * k)
+        except Erro as e:
+            print("[ERRO] %s: %s" % (arq, e))
+            return False
+        except OSError as e:
+            print("[ERRO] %s: %s" % (arq, e))
+            return False
+        tmp = os.path.join(DATA, "capitulo_gerado.txt")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(txt)
+        nome = ARQUIVOS_CAP[cap["substitui"] - 1]
+        kira_script.asm(tmp, os.path.join(SAIDA_SCRIPT, nome))
+        gerados.append(nome)
+        partes += [(PARTE_BASE + 2 * k, falas_a), (PARTE_BASE + 2 * k + 1, falas_d)]
+        print("  [capítulo] %s -> capítulo %d (%d falas)" % (cap["titulo"] or arq, cap["substitui"], len(falas_a) + len(falas_d)))
+    gravar_falas(falas_arq, partes)
+    with open(marca, "w", encoding="utf-8") as f:
+        json.dump(gerados, f)
+    return True
+
+
+def main():
+    a = sys.argv[1:]
+    if not a:
+        sys.exit(__doc__)
+    cmd = a[0]
+    if cmd.endswith(".capitulo"):  # atalho: capitulo.py arquivo = ativar
+        cmd, a = "ativar", ["ativar"] + a
+    if cmd in ("ativar", "desativar", "texto") and len(a) != 2:
+        sys.exit(__doc__)
+    if cmd == "texto":
+        try:
+            print(roteiro(ler(a[1]))[0])
+        except Erro as e:
+            sys.exit("[ERRO] " + str(e))
+        return
+    if cmd == "ativar":
+        try:
+            ler(a[1])
+        except Erro as e:
+            sys.exit("[ERRO] " + str(e))
+        ativos = [x for x in carregar_ativos() if x != rel(a[1])] + [rel(a[1])]
+        salvar_ativos(ativos)
+    elif cmd == "desativar":
+        salvar_ativos([x for x in carregar_ativos() if x != rel(a[1])])
+    elif cmd == "lista":
+        ativos = carregar_ativos()
+        pasta = os.path.join(BASE, "capitulos")
+        for n in sorted(os.listdir(pasta)) if os.path.isdir(pasta) else []:
+            if n.endswith(".capitulo"):
+                r = rel(os.path.join(pasta, n))
+                try:
+                    c = ler(os.path.join(pasta, n))
+                    info = "%s (no lugar do capítulo %d)" % (c["titulo"], c["substitui"])
+                except Erro as e:
+                    info = "[ERRO] " + str(e)
+                print("%s %s: %s" % ("[ligado]   " if r in ativos else "[desligado]", n, info))
+        return
+    elif cmd != "gerar":
+        sys.exit(__doc__)
+    if not gerar_todos():
+        sys.exit(1)
+    print("Pronto. Gere a ROM (Gerar e jogar) para ver no jogo.")
 
 
 if __name__ == "__main__":

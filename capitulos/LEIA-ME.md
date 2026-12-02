@@ -1,13 +1,18 @@
 # Capítulos novos
 
-Escreva o capítulo num arquivo `.capitulo` (texto, UTF-8) e gere com:
+No painel, aba **Capítulos**: *Novo capítulo* cria um arquivo a partir do exemplo, *Editar* abre no editor,
+*Ligado* coloca o capítulo no jogo e *Gerar e jogar* testa. Cada capítulo ligado entra no lugar do capítulo do jogo
+que você escolher em `substitui`; dá para ligar vários ao mesmo tempo, cada um num lugar. Desligado, o original volta
+na próxima ROM.
+
+Sem o painel:
 
 ```
-python capitulo.py capitulos/yotsuba.capitulo
+python capitulo.py ativar capitulos/yotsuba.capitulo
+python capitulo.py desativar capitulos/yotsuba.capitulo
+python capitulo.py lista
+python capitulo.py gerar        (o painel roda sozinho antes de cada ROM)
 ```
-
-Depois gere a ROM como sempre (**Gerar e jogar** no painel). O capítulo novo entra no lugar do capítulo que você
-escolher em `substitui`; para voltar ao original: `python capitulo.py --desfazer N` e gere a ROM de novo.
 
 O exemplo completo é o `yotsuba.capitulo` (a reunião da Yotsuba: Matsuda infiltrado, Kira Game contra o Higuchi).
 
@@ -16,8 +21,32 @@ O exemplo completo é o `yotsuba.capitulo` (a reunião da Yotsuba: Matsuda infil
 ```
 titulo: A Reunião da Yotsuba
 substitui: 1      # capítulo do jogo que este substitui (1 a 10; 11 e 12 = as duas rotas do 11)
-condicoes: 8      # de qual capítulo vêm as condições de vitória e bônus mostradas antes do jogo
+condicoes: 8      # de qual capítulo vêm o cartão de condições e o bônus (a maçã)
 ```
+
+### Condições (`condicoes`)
+
+O cartão mostrado antes do Kira Game e o bônus que dá a maçã são os do 1º Kira Game do capítulo escolhido. A vitória
+é pelo seu papel; escolha um capítulo em que o cartão peça o mesmo papel que você tem (o programa avisa se não).
+
+| condicoes | vencer como | bônus |
+| --- | --- | --- |
+| 1 | Kira | vencer em até 3 turnos |
+| 2 | L | vencer com a dúvida do Matsuda em 0 |
+| 3 | Kira | julgar o L na 1ª parte Kira |
+| 4 | L | prender o Kira na 1ª votação |
+| 5 | L | confiança do Aizawa e do Matsuda em 100 |
+| 6 | L | confiança do Mogi e do Soichiro em 100 |
+| 7 | Kira | ser preso até a 3ª votação |
+| 8 | L | vencer com a sua dúvida em 0 |
+| 9 | L | confiança do Higuchi, Namikawa e Ooi acima de 50 |
+| 10 | Kira | confiança de todos acima de 50 |
+| 11 | L | prender o adorador do Kira |
+| 12 | L | vencer sem o adorador do Kira ser preso |
+
+Os que não citam personagens (1, 3, 4, 8, 10) servem para qualquer elenco. O cartão é uma imagem (model/bg/reqNNa,
+NN = 01, 02, 03, 04, 05, 07, 09, 11, 13, 15, 17, 19 para os capítulos 1 a 12): dá para traduzir ou redesenhar na aba
+Imagens, lembrando que é o mesmo cartão do capítulo original.
 
 ## [antes] e [depois]: as cenas
 
@@ -59,7 +88,9 @@ ritmo: 12           # 10 a 14
 
 ## Limites de hoje
 
-- O capítulo novo ocupa o lugar de um que já existe (e marca aquele capítulo como jogado no save).
-- As condições de vitória e bônus são as do capítulo de `condicoes`.
-- As falas novas vão no arquivo de falas `deathnote_tmp.bin`, que o jogo não usa: um capítulo novo por vez.
+- O capítulo novo ocupa o lugar de um que já existe (e marca aquele capítulo como jogado no save). O menu do jogo
+  tem 11 capítulos fixos; um 12º precisaria de mudança no código do menu.
+- As condições e o bônus são as de um capítulo do jogo (veja a tabela).
+- Um Kira Game por capítulo novo.
+- As falas de todos os capítulos ligados vão juntas no `deathnote_tmp.bin`, um arquivo de falas que o jogo não usa.
 - O texto usa a fonte da sua tradução (com acentos).

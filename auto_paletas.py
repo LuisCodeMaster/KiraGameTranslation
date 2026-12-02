@@ -53,6 +53,7 @@ def main():
     shutil.rmtree(TESTE, ignore_errors=True)
     ja = set(game.ignorepalindex)
     resultados = []
+    automaticas = 0
     arquivos = [a for a in common.getFiles(ENTRADA, ".NCGR") if a not in ja]
     for arq in common.showProgress(arquivos):
         ext = os.path.splitext(arq)[1]
@@ -60,6 +61,9 @@ def main():
         if not os.path.isfile(nclr):
             continue
         try:
+            if game.paletasReaisSeErradas(arq, nclr, nitro.readNCLR(nclr, False)) is not None:
+                automaticas += 1
+                continue  # corrigida sozinha pelo game.py (IDs de paleta lidos direto do arquivo)
             if nitro.readNCLR(nclr, False) == nitro.readNCLR(nclr, True):
                 continue  # a correção não muda nada nessa imagem
             png = arq.replace(ext, ".png")
@@ -77,6 +81,7 @@ def main():
                            "sugere": a2 < a1 * 0.85})
     with open(TESTE + "resultado.json", "w", encoding="utf-8") as f:
         json.dump(resultados, f, ensure_ascii=False, indent=1)
+    print("  %d imagens corrigidas automaticamente (IDs de paleta)" % automaticas)
     print("  %d imagens afetadas pela tabela de paletas, %d parecem estar com a paleta errada"
           % (len(resultados), sum(r["sugere"] for r in resultados)))
 
