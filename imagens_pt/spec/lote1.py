@@ -2,11 +2,14 @@ S = {
 'menu/modeselect': [
     {'caixa': [24, 0, 128, 46], 'texto': 'Seleção|de Modo', 'rot': -4, 'fonte': 'serif_b'},
     {'caixa': [4, 67, 58, 97], 'texto': 'Solo', 'rot': 5},
-    {'caixa': [19, 130, 58, 163], 'area': [6, 128, 60, 165], 'texto': 'Versus', 'rot': 5},
+    {'caixa': [19, 130, 58, 163], 'area': [23, 131, 62, 163], 'texto': 'Versus', 'rot': 5},  # o ícone do DS cobre a esquerda
     {'caixa': [3, 208, 62, 231], 'texto': 'Extras', 'rot': 5},
     {'caixa': [4, 266, 59, 297], 'texto': 'Guia', 'rot': 5},
     {'caixa': [9, 329, 48, 345], 'area': [6, 328, 52, 346], 'texto': 'Voltar', 'fonte': 'serif_b'},
     {'caixa': [9, 377, 71, 394], 'texto': 'Opções', 'fonte': 'serif_b'}],
+'menu/modeselect2': [  # botão do Modo História (normal e selecionado)
+    {'caixa': [18, 90, 72, 118], 'texto': 'Modo|História', 'rot': -8, 'fonte': 'serif_b'},
+    {'caixa': [18, 218, 72, 246], 'texto': 'Modo|História', 'rot': -8, 'fonte': 'serif_b'}],
 'kira_game/winlose': [
     {'caixa': [0, 65, 200, 95], 'texto': 'Vitória', 'alinha': 'e', 'contorno_auto': 1},
     {'caixa': [0, 97, 200, 126], 'texto': 'Derrota', 'alinha': 'e', 'contorno_auto': 1},

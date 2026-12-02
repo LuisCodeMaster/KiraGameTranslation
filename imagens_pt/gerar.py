@@ -42,7 +42,7 @@ def main():
     for m in mods:
         if hasattr(m, "S"):  # imagens 2D
             if not os.path.isdir(en_img):
-                print("  [pulei %s] falta a referência em inglês (%s)" % (arq, en_img))
+                print("  [pulei] falta a referência em inglês (%s)" % en_img)
                 continue
             for nome, itens in m.S.items():
                 if so and so not in nome:

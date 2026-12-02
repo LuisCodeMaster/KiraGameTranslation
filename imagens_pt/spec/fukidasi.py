@@ -24,7 +24,8 @@ ITENS = [
     sf([16, 1739, 55, 1757], 'Voltar', tam=13),
     sf([0, 1768, 130, 1789], 'Fala especial', tam=15, cor=(208, 208, 208, 255), contorno=(56, 56, 56, 255)),
     sf([10, 1833, 45, 1852], 'Sim', tam=14), sf([10, 1866, 45, 1885], 'Não', tam=14),
-    dict(caixa=[92, 1888, 228, 1924], fundo=(0, 0, 0, 255), texto='Tem certeza?', tam=20, cor=(248, 248, 248, 255), fonte='serif_b'),
+    dict(caixa=[88, 1889, 129, 1920], fundo=(0, 0, 0, 255), texto=' ', tam=16),  # só apaga: o jogo usa este pedaço preto como enchimento de outras faixas
+    dict(caixa=[129, 1889, 224, 1920], fundo=(0, 0, 0, 255), texto='Tem certeza?', tam=16, cor=(248, 248, 248, 255), fonte='serif_b'),
     sf([18, 1964, 54, 1982], 'Passar', tam=14),
     px([15, 2220, 48, 2237], 'OK', tam=10),
     px([5, 2272, 46, 2287], 'Fala', alinha='e'),
