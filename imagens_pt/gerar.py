@@ -51,6 +51,16 @@ def main():
                 os.makedirs(os.path.dirname(destino), exist_ok=True)
                 redesenha.gera(nome, [dict(i) for i in itens], jp_img, en_img, destino)
                 n += 1
+        for attr, base in (("J", jp_img), ("E", en_img)):  # 2D sobre a imagem japonesa / inglesa, sem comparar as duas
+            if not hasattr(m, attr):
+                continue
+            for nome, itens in getattr(m, attr).items():
+                if so and so not in nome:
+                    continue
+                destino = os.path.join(saida, "IMG", nome + ".png")
+                os.makedirs(os.path.dirname(destino), exist_ok=True)
+                redesenha.gera_jp(base + nome + ".png", [dict(i) for i in itens], destino)
+                n += 1
         if hasattr(m, "TEXTURAS"):  # texturas 3D
             for rel, itens in m.TEXTURAS():
                 if so and so not in rel:
