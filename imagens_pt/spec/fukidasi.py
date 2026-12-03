@@ -12,7 +12,7 @@ ITENS = [
     px([0, 126, 27, 139], 'Susp', alinha='e'), px([0, 144, 27, 157], 'Susp', alinha='e'),
     px([0, 165, 40, 176], 'Contra', alinha='e'), px([0, 181, 40, 194], 'Apoio', alinha='e'),
     px([0, 196, 48, 214], 'FATAL!', tam=12),
-    sf([7, 497, 53, 508], 'Funções', tam=11),
+    sf([5, 497, 53, 508], 'Funções', tam=11),
     sf([1, 517, 70, 531], 'Fala', tam=12),
     sf([10, 548, 60, 563], 'Suspeita', tam=12),
     sf([17, 589, 63, 607], 'Apoiar?', tam=13, **CLARO), sf([66, 589, 128, 607], 'Rebater?', tam=13, **CLARO),
